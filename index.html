@@ -1294,10 +1294,6 @@ function autoLineup(c){const [d,m,a]=FORM[c.form];const by=pos=>c.pl.filter(p=>p
   if(lu.length<11){for(const p of c.pl.filter(p=>p.p!=='G'&&!lu.includes(p.id)&&avail(p)).sort((x,y)=>eff(y)-eff(x))){if(lu.length>=11)break;lu.push(p.id)}}
   c.lu=lu}
 function lineupOk(c){c.lu=c.lu.filter(id=>c.pl.some(p=>p.id===id&&avail(p)));return c.lu.length===11}
-function fillLu(c){const [d,m,a]=FORM[c.form],need={G:1,D:d,M:m,A:a};c.lu.forEach(id=>{const p=c.pl.find(x=>x.id===id);if(p)need[p.p]--});
-  const pool=c.pl.filter(p=>avail(p)&&!c.lu.includes(p.id)).sort((x,y)=>y.s-x.s);
-  for(const k of ['G','D','M','A'])while(need[k]>0&&c.lu.length<11){const p=pool.find(x=>x.p===k&&!c.lu.includes(x.id));if(!p)break;c.lu.push(p.id);need[k]--}
-  for(const p of pool){if(c.lu.length>=11)break;if(!c.lu.includes(p.id)&&p.p!=='G')c.lu.push(p.id)}}
 
 /* ===================== MOTOR DE JOGO ===================== */
 function pmap(c){const m={};c.pl.forEach(p=>m[p.id]=p);return m}
@@ -1373,11 +1369,9 @@ function discipline(m,H,A){[[H,'h'],[A,'a']].forEach(([C,s])=>{C.pl.forEach(p=>{
     if(x.k==='inj'){p.inj=Math.max(p.inj||0,x.n);if(C.id===S.user)news(`🚑 ${Lp(p)} se lesionou e fica fora ${pl(x.n)}.`)}
     else if(x.k==='sus'){p.sus=(p.sus||0)+x.n;p.rr=(p.rr||0)+1;if(x.y2)p.yy=(p.yy||0)+1;if(C.id===S.user)news(`🟥 ${Lp(p)} foi expulso e está suspenso por ${pl(x.n)}.`)}
     else{p.yc=(p.yc||0)+1;p.yy=(p.yy||0)+1;if(p.yc%3===0){p.sus=(p.sus||0)+1;if(C.id===S.user)news(`🟨 ${Lp(p)} levou o 3º amarelo e cumpre 1 jogo de suspensão.`)}}});if(C.id===S.user)autoReplace(C)})}
-function autoReplace(c,quiet){const out=[];c.lu=c.lu.filter(id=>c.pl.some(p=>p.id===id));
-  c.lu.forEach((id,i)=>{const p=c.pl.find(x=>x.id===id);if(avail(p))return;
-    const pool=c.pl.filter(q=>avail(q)&&!c.lu.includes(q.id)).sort((a,b)=>b.s-a.s),q=pool.find(x=>x.p===p.p)||pool[0];
-    if(q){c.lu[i]=q.id;out.push(`${Lp(q)} entra no lugar de ${Lp(p)} (${p.sus>0?'suspenso':'lesionado'})`)}});
-  if(out.length&&!quiet)news('🔄 Escalação: '+out.join('; ')+'.');return out}
+function autoReplace(c,quiet){const out=c.lu.map(id=>c.pl.find(x=>x.id===id)).filter(p=>p&&!avail(p)).map(p=>`${Lp(p)} (${p.sus>0?'suspenso':'lesionado'})`);
+  autoLineup(c);
+  if(out.length&&!quiet)news('🔄 Desfalque: '+out.join(', ')+'. O time foi reescalado com os melhores disponíveis.');return out}
 function step(m,min){
   const rH=clamp(m.rh.att/m.ra.def,0.6,1.6),rA=clamp(m.ra.att/m.rh.def,0.6,1.6),lead=m.gh-m.ga;
   const fH=lead>=2?0.7*Math.pow(0.6,lead-2):1,fA=-lead>=2?0.7*Math.pow(0.6,-lead-2):1;
@@ -1399,7 +1393,7 @@ function nextInfo(){const e=S.cal[S.ev],u=S.user,c=club(u);if(!e)return null;
   const t=`Copa · ${cupName(e.cr)}`;const f=S.cup.pairs.find(p=>p.includes(u));if(f)return{title:t,h:f[0],a:f[1],cup:1};
   if(S.cup.byes.includes(u))return{title:t,note:'Seu clube está isento nesta rodada pelo sorteio.'};
   return{title:t,note:'Seu clube já está fora da Copa. Você assiste aos jogos da rodada.'}}
-function play(){if(S.fired)return fireModal();const u=club(S.user);autoReplace(u);if(!lineupOk(u)){fillLu(u);toast('Desfalques ou escalação incompleta: completei os titulares')}
+function play(){if(S.fired)return fireModal();const u=club(S.user);autoReplace(u);
   MOT=new Set();for(let d=1;d<=4;d++){const st=standings(d);if(st[0].t.J>=3)MOT.add(st[0].id)}{const lh=S.hist&&S.hist[0];if(lh){const c=S.clubs.find(k=>k.name===cn(lh.champs[0]));if(c)MOT.add(c.id)}}
   const e=S.cal[S.ev];const ms=[];
   if(e.t==='L'){for(let d=1;d<=4;d++)S.fx[d][e.r].forEach(([h,a])=>ms.push(mk(h,a,d,false)))}else S.cup.pairs.forEach(([h,a])=>ms.push(mk(h,a,0,true)));
@@ -1531,8 +1525,8 @@ function ballon(st){const L=S.cup.last||[],fin=S.cup.champ!=null&&L.length===1?L
   C.sort((a,b)=>b.sc-a.sc);const out=[],cnt={};for(const x of C){const k=cnt[x.c.id]||0;x.sc*=[1,0.93,0.86][Math.min(k,2)];cnt[x.c.id]=k+1;out.push(x);if(out.length>=40)break}
   return out.sort((a,b)=>b.sc-a.sc).slice(0,3)}
 function endSeason(){if(!S.over)return;
-  const sum={s:season(),champs:[],promo:[],releg:[],cup:S.cup.champ,top:[]};const st={};
-  for(let d=1;d<=4;d++){st[d]=standings(d);sum.champs.push(st[d][0].id);
+  const sum={s:season(),champs:[],vices:[],promo:[],releg:[],cup:S.cup.champ,top:[]};const st={};
+  for(let d=1;d<=4;d++){st[d]=standings(d);sum.champs.push(st[d][0].id);sum.vices.push(st[d][1].id);
     const sc=st[d].flatMap(c=>c.pl.map(p=>({p,c}))).sort((a,b)=>b.p.g-a.p.g)[0];sum.top.push(sc?`${Lp(sc.p)} (${Lc(club(sc.c.id))}) ${sc.p.g} gols`:'')}
   const uc=club(S.user);sum.upos=st[uc.div].indexOf(uc)+1;sum.udiv=uc.div;
   {const G=S.goal;if(G&&!S.fired){const N=st[sum.udiv].length,rel=sum.upos>N-2,champ=sum.upos===1;
@@ -1546,7 +1540,7 @@ function endSeason(){if(!S.over)return;
   for(let d=1;d<=3;d++){const down=st[d].slice(-2),up=st[d+1].slice(0,2);down.forEach(c=>{shiftClub(c,d,d+1);c.div=d+1;sum.releg.push([c.id,d])});up.forEach(c=>{shiftClub(c,d+1,d);c.div=d;sum.promo.push([c.id,d+1])})}
   if(uc.div<sum.udiv)news(`${uc.name} conquistou o acesso à Divisão ${uc.div}!`);if(uc.div>sum.udiv)news(`${uc.name} foi rebaixado para a Divisão ${uc.div}.`);
   if(sum.champs[sum.udiv-1]===S.user)news(`${uc.name} é campeão da Divisão ${sum.udiv}!`);
-  sum.champs.forEach((id,i)=>{const v=(50-10*i)*1e6,C=club(id);C.money+=v;if(id===S.user){S.przS=(S.przS||0)+v;S.led=S.led||{};S.led.prize=(S.led.prize||0)+v;news(`💰 Prêmio de campeão da Divisão ${i+1}: ${fm(v)}.`)}});
+  [[sum.champs,1,'campeão'],[sum.vices,0.5,'vice-campeão']].forEach(([ids,k,lbl])=>ids.forEach((id,i)=>{const v=(50-10*i)*1e6*k,C=club(id);C.money+=v;if(id===S.user){S.przS=(S.przS||0)+v;S.led=S.led||{};S.led.prize=(S.led.prize||0)+v;news(`💰 Prêmio de ${lbl} da Divisão ${i+1}: ${fm(v)}.`)}}));
   {const B=(c,v,why)=>{c.money+=v;if(c.id===S.user){S.led=S.led||{};S.led.sbonus=(S.led.sbonus||0)+v;news(`🤝 Bônus do patrocinador (${why}): ${fm(v)}.`)}};
     sum.champs.forEach((id,i)=>B(club(id),[15e6,8e6,5e6,3e6][i],'título'));for(let d=2;d<=4;d++)st[d].slice(0,2).forEach(c=>B(c,4e6,'acesso'));if(sum.cup!=null)B(club(sum.cup),6e6,'título da Copa')}
   if(S.led&&!S.fired){const net=Object.values(S.led).reduce((x,y)=>x+y,0);sum.net=net;
@@ -1569,6 +1563,7 @@ function endSeason(){if(!S.over)return;
   modal(`Resumo da temporada ${sum.s}`,`
     <div class="inset pc" style="margin-bottom:8px"><b>${uc.name}</b>: ${sum.upos}º lugar na Divisão ${sum.udiv}${uc.div!==sum.udiv?(uc.div<sum.udiv?' · Acesso! 🎉':' · Rebaixado'):''}${sum.meta?`<br><span class="muted">${sum.meta}</span>`:''}</div>
     <div class="dl">Campeões</div><div class="inset pc">${sum.champs.map((id,i)=>`<div>Divisão ${i+1}: ${chip(club(id),1)} <span class="muted">+${fm((50-10*i)*1e6)}</span></div>`).join('')}<div>Copa: ${sum.cupHtml}${sum.cup!=null?' <span class="muted">+€20 mi</span>':''}</div></div>
+    <div class="dl">Vice-campeões</div><div class="inset pc">${sum.vices.map((id,i)=>`<div>Divisão ${i+1}: ${chip(club(id),1)} <span class="muted">+${fm((25-5*i)*1e6)}</span></div>`).join('')}</div>
     ${sum.bo&&sum.bo.length?`<div class="dl">Bola de Ouro</div><div class="inset pc">${sum.bo.map((x,i)=>`<div>${['🥇','🥈','🥉'][i]} <b>${LpI(x.i,x.n)}</b> ${chip(x.c,1)} <span class="muted">${x.g} gols</span></div>`).join('')}</div>`:''}<div class="dl">Artilheiros</div><div class="inset pc muted">${sum.top.map((t,i)=>`<div>D${i+1}: ${t}</div>`).join('')}</div>
     <div class="dl">Sobem</div><div class="inset pc">${line(sum.promo,d=>`da D${d} para a D${d-1}`)}</div>
     <div class="dl">Caem</div><div class="inset pc">${line(sum.releg,d=>`da D${d} para a D${d+1}`)}</div>
@@ -1591,7 +1586,7 @@ function tryBuy(cid,pid,f){const u=club(S.user),c=club(cid),p=c.pl.find(x=>x.id=
   else{p.rf=(p.rf||0)+1;save();toast(`${c.name} recusou a proposta`);openBuy(cid,pid)}}
 function openOwn(pid){const u=club(S.user),p=u.pl.find(x=>x.id===pid);if(!p)return;const tit=u.lu.includes(pid);
   modal(p.n,`<div class="kv inset pc"><span>Posição</span><b>${({G:'Goleiro',D:'Defensor',M:'Meio-campo',A:'Atacante'})[p.p]}</b><span>Idade</span><b>${p.a}</b><span>Força</span><b>${p.s}</b><span>Nacionalidade</span><b>${FLAG[p.nat]} ${CN[p.nat]}</b>${playerKV(p,!LIVE)}<span>Gols na temporada</span><b>${p.g}</b><span>Jogos na temporada</span><b>${p.pj||0}</b><span>Jogos fora por lesão</span><b>${p.mi||0}${p.inj>0?` (lesionado: mais ${p.inj})`:''}</b><span>Cartões amarelos</span><b>${p.yy||0}</b><span>Cartões vermelhos</span><b>${p.rr||0}</b><span>Valor de mercado</span><b>${fm(value(p))}</b><span>Salário por jornada</span><b>${fm(wage(p))}</b></div>
-    <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" onclick="toggleStarter(${pid});openOwn(${pid})">${tit?'Mandar ao banco':'Escalar como titular'}</button><button class="btn" style="flex:1" onclick="sellOffer(${pid})">Pôr à venda</button></div>`)}
+    <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" onclick="sellOffer(${pid})">Pôr à venda</button></div>`)}
 function sellOffer(pid){const u=club(S.user);if(u.pl.length<=16)return toast('Plantel mínimo: 16 jogadores');const p=u.pl.find(x=>x.id===pid);
   const maxDiv=p.s>=75?1:p.s>=63?2:p.s>=54?3:4;const buyers=S.clubs.filter(c=>c.id!==S.user&&c.pl.length<30&&c.div<=maxDiv+1);
   const b=pick(buyers.length?buyers:S.clubs.filter(c=>c.id!==S.user));UI.offer={pid,b:b.id,amt:Math.round(value(p)*R(0.8,1.15)/1e4)*1e4,hag:false};showOffer()}
@@ -1604,10 +1599,7 @@ function acceptSell(){const o=UI.offer,u=club(S.user),b=club(o.b),p=u.pl.find(x=
   news(`${Lp(p)} vendido ao ${Lc(b)} por ${fm(o.amt)}.`);save();closeModal();toast(`${p.n} vendido`);render()}
 
 /* ===================== AÇÕES DO CLUBE ===================== */
-function toggleStarter(pid){const c=club(S.user);lineupOk(c);const i=c.lu.indexOf(pid);
-  if(i>=0)c.lu.splice(i,1);else{const pp=c.pl.find(x=>x.id===pid);if(pp&&!avail(pp)){toast(pp.inj>0?`${pp.n} está lesionado (${pp.inj} jogo${pp.inj>1?'s':''})`:`${pp.n} está suspenso (${pp.sus} jogo${pp.sus>1?'s':''})`);return}if(c.lu.length>=11){toast('Já há 11 titulares: tire um antes');return}c.lu.push(pid)}save();if(UI.tab==='squad'&&!$('#modal').classList.contains('open'))rSquad()}
 function setForm(f){const c=club(S.user);c.form=f;autoLineup(c);save();rSquad()}
-function autoMine(){autoLineup(club(S.user));save();rSquad();toast('Melhores 11 escalados')}
 function expand(n){const c=club(S.user),cost=n*3000;if(c.cap+n>130000)return toast('Capacidade máxima: 130.000 lugares');if(c.money<cost)return toast('Dinheiro insuficiente');
   c.money-=cost;c.cap+=n;news(`${c.st} ampliado para ${fN(c.cap)} lugares (${fm(cost)}).`);save();render();toast(`${c.st}: ${fN(c.cap)} lugares`)}
 function setCoach(){const v=(document.getElementById('coachEd').value||'').trim().slice(0,30);if(!v)return toast('Digite um nome');S.coach=v;save();rTop();toast('Nome do treinador salvo')}
@@ -1764,7 +1756,7 @@ function evPick(i){const d=UI.ev;if(!d||!d.o[i])return;let r={};try{r=d.o[i].f()
   if(!evNext()){render();if(S.fired){fireModal();return}if(S.over)seasonPrompt()}}
 
 /* ===================== TELAS ===================== */
-function render(){if(!S){rStart();return}rTop();
+function render(){if(!S){rStart();return}if(!LIVE||LIVE.done)autoLineup(club(S.user));rTop();
   if(LIVE){$('#nav').style.display='none';if(!$('#clock'))renderLiveFrame();return}
   $('#nav').style.display='';rNav();({home:rHome,squad:rSquad,table:rTable,cup:rCup,hist:rHist,market:rMarket,club:rClub})[UI.tab]()}
 function crest(c,sz){const fs=c.sh.length>2?12:15;
@@ -1782,12 +1774,12 @@ function rStart(){$('#nav').style.display='none';$('#top').innerHTML=`<div class
     <p><b>Copa.</b> É disputada por todos os clubes, em mata-mata de jogo único com sorteio. Empate vai para os pênaltis.</p>
     <p><b>Partidas.</b> Todos os jogos da rodada correm ao mesmo tempo, minuto a minuto. No intervalo você pode fazer até 3 trocas, e tocar num time mostra o plantel dele. O resultado depende da força dos titulares, do esquema tático, do mando de campo e de uma boa dose de sorte.</p>
     <p><b>Força.</b> Quem sobe de divisão ganha +5 de força no elenco, e quem cai perde 5. A mesma regra vale nas transferências entre divisões.</p>
-    <p><b>Elenco.</b> Contratações derrubam o entrosamento, que volta a subir com os jogos. Mais de 4 estrelas no elenco e craques esquecidos no banco pesam no vestiário. Jogar sem descanso cansa (🔋), então rode o elenco. Jogador fora de posição rende menos, e os times menores jogam a partida da vida contra o líder e o campeão.</p>
+    <p><b>Elenco.</b> Contratações derrubam o entrosamento, que volta a subir com os jogos. Mais de 4 estrelas no elenco e craques esquecidos no banco pesam no vestiário. Jogar sem descanso cansa (🔋), e a escalação automática troca quem está cansado quando há alguém rendendo mais. Jogador fora de posição rende menos, e os times menores jogam a partida da vida contra o líder e o campeão.</p>
     <p><b>Apelidos.</b> Os jogadores ganham apelidos conforme o perfil e o desempenho na temporada, como Matador, Artilheiro, Talismã, Paredão, Craque do time, Xerife, Maestro, Goleirão, Raçudo, Sarrafeiro, Açougueiro, Vidraça, Caneleiro, Cordeirinho, Garoto prodígio, Vovô e Pé-de-chinelo.</p>
-    <p><b>Cartões e lesões.</b> 3 amarelos dão 1 jogo de suspensão. O segundo amarelo no mesmo jogo dá 1 jogo, e o vermelho direto, 2. Lesões tiram o jogador por alguns jogos. Desfalques são substituídos automaticamente pelo melhor disponível.</p>
+    <p><b>Cartões e lesões.</b> 3 amarelos dão 1 jogo de suspensão. O segundo amarelo no mesmo jogo dá 1 jogo, e o vermelho direto, 2. Lesões tiram o jogador por alguns jogos. O jogo escala sozinho os 11 melhores disponíveis para o seu esquema.</p>
     <p><b>Finanças.</b> O caixa inicial depende da divisão: €150 mi na 1ª, €100 mi na 2ª, €75 mi na 3ª e €50 mi na 4ª. Entram bilheteria, TV, patrocínio, lojas e prêmios. Saem salários, viagens, manutenção do estádio e base.</p>
     <p><b>Torcida e diretoria.</b> A torcida reage aos resultados. A diretoria cobra a meta da temporada. Antes de uma demissão sempre vêm um aviso e um ultimato, e demitido, você recebe propostas de outros clubes.</p>
-    <p><b>Prêmios.</b> Há dinheiro para os campeões de cada divisão e para cada fase vencida na Copa, além da Bola de Ouro, dos artilheiros e das galerias de campeões.</p>
+    <p><b>Prêmios.</b> Há dinheiro para os campeões de cada divisão, metade desse valor para os vice-campeões, e para cada fase vencida na Copa, além da Bola de Ouro, dos artilheiros e das galerias de campeões.</p>
     <p><b>Salvamento.</b> O jogo salva sozinho a cada rodada, neste navegador. Use 💾 para exportar um backup e <i>Importar carreira</i> para levar o jogo a outro aparelho.</p>
     <p class="muted" style="margin-bottom:0"><b>Aviso.</b> Este é um jogo de fãs, sem fins comerciais e sem vínculo com clubes, ligas, jogadores ou com o Elifoot. Elencos, forças, idades, estádios e técnicos são aproximações da época e podem conter erros. Nos clubes com dados incompletos, parte dos jogadores é gerada com nomes fictícios.</p>
   </div></details>`;
@@ -1894,7 +1886,7 @@ function rHome(){const u=club(S.user);let h='';
     if(ni.h!=null){const H=club(ni.h),A=club(ni.a);h+=`<div class="vs">${chip(H)}<span class="x">×</span>${chip(A)}</div><p class="muted" style="text-align:center;margin-top:-4px">${H.st} · ${fN(H.cap)} lugares · ${ni.h===S.user?'em casa':'fora'}<br>Técnicos: ${coachName(H)} × ${coachName(A)}</p>`}
     else h+=`<p>${ni.note}</p>`;
     const ok=lineupOk(u);
-    h+=`${ok?'':'<p style="color:var(--bad)">Sua escalação está incompleta, por falta de titulares ou por desfalques. Ao jogar, completo com os melhores disponíveis.</p>'}${(()=>{const out=u.pl.filter(p=>!avail(p));return out.length?`<p class="muted">Desfalques: ${out.map(p=>Lp(p)+stTag(p)).join(', ')}</p>`:''})()}<button class="btn big" onclick="play()">▶ Jogar ${ni.h!=null?'':'(assistir)'}</button></div></div>`}
+    h+=`${ok?'':'<p style="color:var(--bad)">Seu plantel não tem 11 jogadores disponíveis para este jogo.</p>'}${(()=>{const out=u.pl.filter(p=>!avail(p));return out.length?`<p class="muted">Desfalques: ${out.map(p=>Lp(p)+stTag(p)).join(', ')}</p>`:''})()}<button class="btn big" onclick="play()">▶ Jogar ${ni.h!=null?'':'(assistir)'}</button></div></div>`}
   const st=standings(u.div),pos=st.indexOf(u)+1;
   if((S.hl||[]).length)h+=`<div class="win"><div class="tb">📰 Jornal</div><div class="pc" style="padding:6px">${jornalHTML()}</div></div>`;
   h+=moodHTML();h+=squadHTML();h+=`<div class="win"><div class="tb">Situação</div><div class="pc kv"><span>Posição na Divisão ${u.div}</span><b>${pos}º · ${pts(u)} pts</b><span>Campanha</span><b>${u.t.V}V ${u.t.E}E ${u.t.D}D · ${u.t.GP}-${u.t.GC}</b><span>Copa</span><b>${S.cup.champ!=null?(S.cup.champ===S.user?'Campeão! 🏆':'Encerrada'):S.cup.alive.includes(S.user)?'Na disputa':'Eliminado'}</b><span>Esquema</span><b>${u.form}</b></div></div>`;
@@ -1904,13 +1896,13 @@ function rHome(){const u=club(S.user);let h='';
   h+=`<div class="win"><div class="tb">Notícias</div><div class="pc news">${S.news.slice(0,10).map(n=>`<div>${n}</div>`).join('')}</div></div>`;
   $('#main').innerHTML=h}
 
-function rSquad(){const u=club(S.user);lineupOk(u);const cnt={G:0,D:0,M:0,A:0};u.lu.forEach(id=>{const p=u.pl.find(x=>x.id===id);if(p)cnt[p.p]++});
+function rSquad(){const u=club(S.user);if(!LIVE||LIVE.done)autoLineup(u);const cnt={G:0,D:0,M:0,A:0};u.lu.forEach(id=>{const p=u.pl.find(x=>x.id===id);if(p)cnt[p.p]++});
   let h=`<div class="win"><div class="tb">Esquema tático</div><div class="pc"><div class="row">${Object.keys(FORM).map(f=>`<button class="btn sm${u.form===f?' on':''}" onclick="setForm('${f}')">${f}</button>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><span class="grow">Titulares <b>${u.lu.length}/11</b> · G${cnt.G} D${cnt.D} M${cnt.M} A${cnt.A}${cnt.G!==1?' <span style="color:var(--bad)">· precisa de 1 goleiro</span>':''}</span><button class="btn sm" onclick="autoMine()">Escalar melhores</button></div></div></div>`;
+    <div class="row" style="margin-top:8px"><span class="grow">Titulares <b>${u.lu.length}/11</b> · G${cnt.G} D${cnt.D} M${cnt.M} A${cnt.A}${cnt.G!==1?' <span style="color:var(--bad)">· precisa de 1 goleiro</span>':''}</span><span class="muted">Escalação automática</span></div></div></div>`;
   h+=`<div class="win"><div class="tb">Plantel · ${u.pl.length} jogadores · folha ${fm(wages(u))}/jornada</div><div class="inset"><div class="pl hd"><div>Tit.</div><div>Nome</div><div>Pos</div><div class="r">Id</div><div style="text-align:center">Força</div><div class="r">Valor</div></div>`;
   ['G','D','M','A'].forEach(pos=>u.pl.filter(p=>p.p===pos).sort((a,b)=>b.s-a.s).forEach(p=>{const t=u.lu.includes(p.id);
-    h+=`<div class="pl"><button class="dot" onclick="toggleStarter(${p.id})" aria-label="${t?'Titular':'Reserva'}">${t?'●':''}</button><div class="n" onclick="openOwn(${p.id})">${p.n}${nkTag(p,u)} <small>${FLAG[p.nat]}${p.g?` ⚽${p.g}`:''}${stTag(p)}</small></div><div class="pos ${p.p}">${p.p}</div><div class="r">${p.a}</div><div class="sk">${p.s}</div><div class="r muted">${fm(value(p))}</div></div>`}));
-  h+=`</div></div><p class="muted" style="color:#fff">Toque no círculo para escalar ou tirar. Toque no nome para ver o jogador ou vendê-lo.</p>`;$('#main').innerHTML=h}
+    h+=`<div class="pl"><span class="dot" role="img" style="cursor:default" aria-label="${t?'Titular':'Reserva'}">${t?'●':''}</span><div class="n" onclick="openOwn(${p.id})">${p.n}${nkTag(p,u)} <small>${FLAG[p.nat]}${p.g?` ⚽${p.g}`:''}${stTag(p)}</small></div><div class="pos ${p.p}">${p.p}</div><div class="r">${p.a}</div><div class="sk">${p.s}</div><div class="r muted">${fm(value(p))}</div></div>`}));
+  h+=`</div></div><p class="muted" style="color:#fff">Os 11 melhores disponíveis para o esquema são escalados sozinhos, já contando o cansaço (🔋). Toque no nome para ver o jogador ou vendê-lo.</p>`;$('#main').innerHTML=h}
 
 function rTable(){const d=UI.tdiv,st=standings(d);
   let h=`<div class="dtabs" style="margin:0 0 8px">${[1,2,3,4].map(x=>`<button class="btn sm${x===d?' on':''}" onclick="UI.tdiv=${x};rTable()">Divisão ${x}${x===club(S.user).div?' ★':''}</button>`).join('')}</div>`;

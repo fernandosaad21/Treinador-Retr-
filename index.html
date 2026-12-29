@@ -318,11 +318,17 @@ const os=p=>ov(p.s);
 const fixS=p=>p.nat===null&&!!FIXS[p.n];
 // p.x guarda o que passa da faixa, para cima ou para baixo, e volta quando o jogador muda de divisão
 const trueS=p=>p.s+(p.x||0);
-function capP(p,div){const v=trueS(p);p.s=fixS(p)?clamp(v,90,99):clamp(v,OMIN[div-1],OMAX[div-1]);p.x=fixS(p)?0:v-p.s;if(!p.x)delete p.x}
-function toBand(p,div){const i=div-1,k=islope(i),v=trueS(p);if(fixS(p)){delete p.x;return}delete p.x;p.s=Math.round(OMIN[i]+(v-ILO[i])/k);if(p.o)p.o=clamp(Math.round(p.o/k),-OCAP,OCAP);capP(p,div)}
-function shiftP(p,from,to){if(from===to)return;if(!S.sc2){p.s=clamp(Math.round(trueS(p)+5*(from-to)),25,99);delete p.x;return}if(fixS(p))return;p.s=trueS(p)+DSTEP*(from-to);delete p.x;capP(p,to)}
+// força normal, sem a fase e sem os limites da divisão; a fase parte do teto (ou do piso) de quem passa da faixa
+const norm=p=>p.s-(p.o||0)+(p.x||0);
+// perto do limite a força é comprimida, para sobrar espaço para a fase nos dois sentidos
+function inBand(n,div){const lo=OMIN[div-1],hi=OMAX[div-1];if(div>1&&n>hi-4)return Math.round(hi-4+3*(1-Math.exp((hi-4-n)/6)));if(div<4&&n<lo+4)return Math.round(lo+4-3*(1-Math.exp((n-lo-4)/6)));return clamp(n,lo,hi)}
+function capP(p,div){const n=norm(p),lo=fixS(p)?90:OMIN[div-1],hi=fixS(p)?99:OMAX[div-1],b=fixS(p)?clamp(n,lo,hi):inBand(n-(p.d||0),div);p.o=clamp(p.o||0,Math.max(-OCAP,lo-b),Math.min(OCAP,hi-b));p.s=b+p.o;p.x=fixS(p)?0:n-b;if(!p.x)delete p.x}
+function toBand(p,div){const i=div-1,k=islope(i),o=p.o||0,v=trueS(p)-o;delete p.x;if(fixS(p))return;p.o=clamp(Math.round(o/k),-OCAP,OCAP);p.s=Math.round(OMIN[i]+(v-ILO[i])/k)+p.o;capP(p,div)}
+function shiftP(p,from,to){if(from===to)return;if(!S.sc2){p.s=clamp(Math.round(trueS(p)+5*(from-to)),25,99);delete p.x;return}if(fixS(p))return;p.s+=DSTEP*(from-to);delete p.d;capP(p,to)}
 function shiftTo(p,from,to){const q={...p};shiftP(q,from,to);return q.s}
-function shiftClub(c,from,to){if(from===to)return;c.pl.forEach(p=>shiftP(p,from,to));c.str+=5*(from-to)}
+// p.d: adaptação do elenco à nova divisão, 1 ponto por rodada da liga
+const ADAPT=7;
+function shiftClub(c,from,to){if(from===to)return;c.pl.forEach(p=>{shiftP(p,from,to);if(S.sc2&&!fixS(p)){p.d=from>to?ADAPT:-ADAPT;capP(p,to)}});c.str+=5*(from-to)}
 const CTYMOD={ENG:2,ESP:2,ITA:2,FRA:0,BRA:-1,POR:-2,NED:-1,ARG:-1};
 const TV=[4e6,2e6,1e6,5e5];
 const START=[150e6,100e6,75e6,50e6];
@@ -1680,7 +1686,7 @@ function endSeason(){if(!S.over)return;
     if(b.c.id===S.user)news(`🏅 ${LpI(b.i,b.n)} ganhou a Bola de Ouro ${sum.s}!`);else news(`🏅 Bola de Ouro ${sum.s}: ${LpI(b.i,b.n)} (${LcN(b.club)}).`)}
   for(let d=1;d<=3;d++){const down=st[d].slice(-2),up=st[d+1].slice(0,2);down.forEach(c=>{shiftClub(c,d,d+1);c.div=d+1;sum.releg.push([c.id,d])});up.forEach(c=>{shiftClub(c,d+1,d);c.div=d;sum.promo.push([c.id,d+1])})}
   mkEnd(sum);
-  if(uc.div<sum.udiv)news(`${uc.name} conquistou o acesso à Divisão ${uc.div}!`);if(uc.div>sum.udiv)news(`${uc.name} foi rebaixado para a Divisão ${uc.div}.`);
+  if(uc.div<sum.udiv)news(`${uc.name} conquistou o acesso à Divisão ${uc.div}! O elenco se adapta aos poucos, nas ${ADAPT} primeiras rodadas.`);if(uc.div>sum.udiv)news(`${uc.name} foi rebaixado para a Divisão ${uc.div}.`);
   if(sum.champs[sum.udiv-1]===S.user)news(`${uc.name} é campeão da Divisão ${sum.udiv}!`);
   [[sum.champs,1,'campeão'],[sum.vices,0.5,'vice-campeão']].forEach(([ids,k,lbl])=>ids.forEach((id,i)=>{const v=(50-10*i)*1e6*k,C=club(id);C.money+=v;if(id===S.user){S.przS=(S.przS||0)+v;S.led=S.led||{};S.led.prize=(S.led.prize||0)+v;news(`💰 Prêmio de ${lbl} da Divisão ${i+1}: ${fm(v)}.`)}}));
   {const B=(c,v,why)=>{c.money+=v;if(c.id===S.user){S.led=S.led||{};S.led.sbonus=(S.led.sbonus||0)+v;news(`🤝 Bônus do patrocinador (${why}): ${fm(v)}.`)}};
@@ -2129,14 +2135,15 @@ function ctStatus(id){const C=S.ct;if(!C||!ctIn(id))return'';if(C.champ===id)ret
 
 /* ===================== OSCILAÇÃO DE FORÇA ===================== */
 // p.o é o quanto o jogador está acima ou abaixo da força normal dele (de -5 a +5)
-function oscil(ms){ms.forEach(m=>[['h',m.h,m.gh-m.ga,m.ga],['a',m.a,m.ga-m.gh,m.gh]].forEach(([s,id,df,gc])=>{const c=club(id),pl=new Set(m['l'+s].concat(m['o'+s])),gb=goalsBy(m,s),i=c.div-1;
-  c.pl.forEach(p=>{capP(p,c.div);const o=p.o||0,on=pl.has(p.id);let up=0.08*(1-o/4),dn=0.08*(1+o/4);
+function oscil(ms){const tg={};for(let d=1;d<=4;d++){const st=standings(d),n=st.length;st.forEach((c,i)=>tg[c.id]=c.t.J>=3?2-4*i/(n-1):0)}
+  ms.forEach(m=>[['h',m.h,m.gh-m.ga,m.ga],['a',m.a,m.ga-m.gh,m.gh]].forEach(([s,id,df,gc])=>{const c=club(id),pl=new Set(m['l'+s].concat(m['o'+s])),gb=goalsBy(m,s),i=c.div-1;
+  c.pl.forEach(p=>{if(p.d){p.d-=Math.sign(p.d);if(!p.d)delete p.d}capP(p,c.div);const o=p.o||0,on=pl.has(p.id),q=(o-tg[id])/4;let up=Math.max(0.01,0.12*(1-q)),dn=Math.max(0.01,0.12*(1+q));
     if(on){if(df>0)up+=0.05;else if(df<0)dn+=0.05;up+=0.1*Math.min(3,gb[p.id]||0);if((p.p==='G'||p.p==='D')&&gc===0)up+=0.04;if((p.p==='G'||p.p==='D')&&gc>=3)dn+=0.06}
     if(p.inj>0)dn+=0.05;const x=Math.random();
-    if(x<up){if(o<OCAP&&(p.s<OMAX[i]||o<0)){p.s++;p.o=o+1;capP(p,c.div);if(id===S.user&&p.o===3)news(`📈 ${Lp(p)} vive grande fase: força ${p.s}.`)}}
-    else if(x<up+dn){if(o>-OCAP&&(p.s>OMIN[i]||o>0)){p.s--;p.o=o-1;capP(p,c.div);if(id===S.user&&p.o===-3)news(`📉 ${Lp(p)} vive má fase: força ${p.s}.`)}}})}))}
+    if(x<up){if(o<OCAP&&(p.s<OMAX[i]||(fixS(p)&&p.s<99))){p.s++;p.o=o+1;capP(p,c.div);if(id===S.user&&p.o===3)news(`📈 ${Lp(p)} vive grande fase: força ${p.s}.`)}}
+    else if(x<up+dn){if(o>-OCAP&&p.s>OMIN[i]){p.s--;p.o=o-1;capP(p,c.div);if(id===S.user&&p.o===-3)news(`📉 ${Lp(p)} vive má fase: força ${p.s}.`)}}})}))}
 const oTag=p=>p.o?` <span class="osc ${p.o>0?'u':'d'}">${p.o>0?'▲':'▼'}${Math.abs(p.o)}</span>`:'';
-const oKV=p=>`<span>Fase</span><b>${p.o?`${p.o>0?'boa':'ruim'}${oTag(p)}${p.x?'':` (normal: ${p.s-p.o})`}`:'normal'}</b>${p.x?`<span>${p.x>0?'Acima da faixa da divisão':'Abaixo da faixa da divisão'}</span><b>joga com ${p.s} (seria ${trueS(p)})</b>`:''}`;
+const oKV=p=>`<span>Fase</span><b>${p.o?`${p.o>0?'boa':'ruim'}${oTag(p)} (normal: ${p.s-p.o})`:'normal'}</b>${p.d?`<span>${p.d>0?'Adaptação à divisão':'Embalo da divisão de cima'}</span><b>mais ${Math.abs(p.d)} rodada${Math.abs(p.d)>1?'s':''}</b>`:''}${(()=>{const n=norm(p),d=band(p.s);return n>OMAX[d]||n<OMIN[d]})()?`<span>${p.x>0?'Acima da faixa da divisão':'Abaixo da faixa da divisão'}</span><b>limitado a ${p.s-(p.o||0)} (seria ${norm(p)})</b>`:''}`;
 
 /* ===================== CONTRATOS, EMPRÉSTIMOS E DISPUTAS ===================== */
 const ssn=y=>`${y}/${String(y+1).slice(-2)}`;
@@ -2204,7 +2211,7 @@ function doPre(cid,pid){const u=club(S.user),c=club(cid),p=c.pl.find(x=>x.id===p
 /* fim de temporada: voltas de empréstimo e contratos vencidos */
 function mkEnd(sum){sum.mk=[];const say=t=>{news(t);sum.mk.push(t)};
   S.clubs.forEach(c=>c.pl.slice().forEach(p=>{if(!p.ln)return;const o=club(p.ln.o),g=(p.pj||0)-(p.ln.j||0);p.ln=null;moveP(p,c,o);
-    if(o.id===S.user){let up=0;if(p.a<=23&&(p.lg||0)<6){up=g>=15?2:g>=8?1:0;const b=p.s;p.s+=up;capP(p,o.div);up=Math.max(0,p.s-b);p.lg=(p.lg||0)+up}say(`↩️ ${Lp(p)} volta do ${Lc(c)} com ${g} jogo${g===1?'':'s'}${up?` e +${up} de força`:''}.`)}
+    if(o.id===S.user){let up=0;if(p.a<=23&&(p.lg||0)<6){up=g>=15?2:g>=8?1:0;p.s+=up;capP(p,o.div);p.lg=(p.lg||0)+up}say(`↩️ ${Lp(p)} volta do ${Lc(c)} com ${g} jogo${g===1?'':'s'}${up?` e +${up} de força`:''}.`)}
     else if(c.id===S.user)say(`↩️ ${Lp(p)} volta ao ${Lc(o)}.`)}));
   const all=S.clubs.flatMap(c=>c.pl.filter(p=>vcEnd(p)).map(p=>({c,p})));
   all.forEach(({c,p})=>{const y=S.season,dest=()=>{const L=S.clubs.filter(x=>x.id!==S.user&&x!==c&&x.pl.length<28&&Math.abs(x.div-c.div)<=1&&fits(p,c,x));return L.length?pick(L):null};
@@ -2249,7 +2256,7 @@ function rStart(){$('#nav').style.display='none';$('#top').innerHTML=`<div class
     <p><b>Pênaltis.</b> Quando o seu time tem um pênalti, o jogo para e você escolhe o batedor. Contam a força, a posição e o goleiro. Na Copa, empate leva à disputa, com um batedor por vez. Com ⏭ Fim, os pênaltis do tempo normal são automáticos.</p>
     <p><b>Clima e clássicos.</b> Chuva, temporal e neve afastam público. Temporal e neve também diminuem os gols, e o calorão cansa mais. Clássico enche o estádio e pesa em dobro no humor da torcida.</p>
     <p><b>Troféus e currículo.</b> Ficam na aba Histórico, com as conquistas e as capas de jornal da sua carreira.</p>
-    <p><b>Força.</b> Cada divisão tem a sua faixa: 80 a 99 na 1ª, 60 a 79 na 2ª, 40 a 59 na 3ª e 20 a 39 na 4ª. Quem sobe de divisão ganha +15, e quem cai perde 15, sempre dentro da faixa nova. A mesma regra vale nas transferências. Durante a liga, a força de cada jogador oscila até 5 pontos para cima (▲) ou para baixo (▼) do normal dele, conforme os jogos, os gols e a sorte. O Ronaldo é a exceção e mantém a força de craque em qualquer divisão.</p>
+    <p><b>Força.</b> Cada divisão tem a sua faixa: 80 a 99 na 1ª, 60 a 79 na 2ª, 40 a 59 na 3ª e 20 a 39 na 4ª. Quem sobe de divisão ganha +15, e quem cai perde 15, sempre dentro da faixa nova. Para o elenco do clube, metade da mudança vem aos poucos, nas 7 primeiras rodadas. Nas transferências, ela é imediata. Durante a liga, a força de cada jogador oscila até 5 pontos para cima (▲) ou para baixo (▼) do normal dele, conforme os jogos, os gols, a posição do time na tabela e a sorte. Quem está na ponta tende a subir, e quem está embaixo, a cair. Quem é bom demais para a divisão joga perto do teto e volta à força completa quando sobe. O Ronaldo é a exceção e mantém a força de craque em qualquer divisão.</p>
     <p><b>Elenco.</b> Contratações derrubam o entrosamento, que volta a subir com os jogos. Mais de 4 estrelas no elenco e craques esquecidos no banco pesam no vestiário. Jogar sem descanso cansa (🔋), e a escalação automática troca quem está cansado quando há alguém rendendo mais. Jogador fora de posição rende menos, e os times menores jogam a partida da vida contra o líder e o campeão.</p>
     <p><b>Apelidos.</b> Os jogadores ganham apelidos conforme o perfil e o desempenho na temporada, como Matador, Artilheiro, Talismã, Paredão, Craque do time, Xerife, Maestro, Goleirão, Raçudo, Sarrafeiro, Açougueiro, Vidraça, Caneleiro, Cordeirinho, Garoto prodígio, Vovô e Pé-de-chinelo.</p>
     <p><b>Cartões e lesões.</b> 3 amarelos dão 1 jogo de suspensão. O segundo amarelo no mesmo jogo dá 1 jogo, e o vermelho direto, 2. Lesões tiram o jogador por alguns jogos. O jogo escala sozinho os 11 melhores disponíveis para o seu esquema.</p>
@@ -2315,11 +2322,12 @@ function resume(id){const o=loadSlot(id);if(!o){toast('Não consegui abrir essa 
   const ns=!S.sc2;if(ns){S.clubs.forEach(c=>c.pl.forEach(p=>toBand(p,c.div)));S.sc2=1;S.clubs.forEach(autoLineup);news('📏 As forças foram convertidas para as faixas novas: 80 a 99 na 1ª divisão, 60 a 79 na 2ª, 40 a 59 na 3ª e 20 a 39 na 4ª.')}
   if(!S.mkv)vcInit();
   try{cvInit();if(S.ct===undefined){if(!S.over&&!S.fired&&S.cal.slice(S.ev).filter(e=>e.t==='L').length>=8&&ctInit()){ctCal(S.ev);ctNews()}else S.ct=null}save()}catch(e){console.error(e)}
+  S.clubs.forEach(c=>c.pl.forEach(p=>capP(p,c.div)));
   UI.tab='home';render();
   if(conv){const u=club(S.user);modal('Novo formato',`<p>Sua carreira foi adaptada ao formato mais curto: 48 clubes, 4 divisões de 12, com 2 clubes de cada país por divisão.</p><p>O ${chip(u,1)} está na <b>Divisão ${u.div}</b>. A temporada ${season()} recomeçou da 1ª rodada. Elenco, caixa, estádio e artilheiros históricos foram mantidos.</p><button class="btn big" onclick="closeModal()">Entendi</button>`)}
   else if(mv){const u=club(S.user);modal('Clube recolocado',`<p>O ${chip(u,1)} voltou para a <b>Divisão ${u.div}</b>, onde deveria estar depois do título. A temporada ${season()} recomeçou da 1ª rodada.</p><p class="muted">As forças dos jogadores reais voltaram aos valores originais.</p><button class="btn big" onclick="closeModal()">Ótimo</button>`)}
   else if(back.length){modal('Jogadores de volta',`<p>Os jogadores reais que tinham se aposentado voltaram aos seus clubes, com a idade original da temporada.</p><p>No seu elenco: <b>${back.join(', ')}</b>.</p><button class="btn big" onclick="closeModal()">Ótimo</button>`)}
-  else if(ns)modal('Força com faixas novas','<p>Cada divisão agora tem a sua faixa de força:</p><div class="kv inset pc"><span>1ª divisão</span><b>80 a 99</b><span>2ª divisão</span><b>60 a 79</b><span>3ª divisão</span><b>40 a 59</b><span>4ª divisão</span><b>20 a 39</b></div><p>Os números mudaram, mas a ordem dos jogadores e o equilíbrio dos times são os mesmos. Quem sobe de divisão ganha 15, e quem cai perde 15.</p><button class="btn big" onclick="closeModal();if(!evNext()&&S.over)seasonPrompt()">Entendi</button>');
+  else if(ns)modal('Força com faixas novas','<p>Cada divisão agora tem a sua faixa de força:</p><div class="kv inset pc"><span>1ª divisão</span><b>80 a 99</b><span>2ª divisão</span><b>60 a 79</b><span>3ª divisão</span><b>40 a 59</b><span>4ª divisão</span><b>20 a 39</b></div><p>Os números mudaram, mas a ordem dos jogadores e o equilíbrio dos times são os mesmos. Quem sobe de divisão ganha 15, e quem cai perde 15, parte disso aos poucos.</p><button class="btn big" onclick="closeModal();if(!evNext()&&S.over)seasonPrompt()">Entendi</button>');
   else if(S.over)seasonPrompt();
   if(!$('#modal').classList.contains('open'))evNext()}
 function migrate(){const D=DS['0506'],u=S.clubs[S.user],pos={};
@@ -2389,7 +2397,7 @@ function rTable(){const d=UI.tdiv,st=standings(d);
   h+=`<div class="win"><div class="tb">Divisão ${d} · ${season()}</div><div class="scroll"><table class="t"><tr><th>#</th><th class="l">Clube</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Gols</th><th>SG</th><th>Pts</th></tr>`;
   st.forEach((c,i)=>{const cls=[c.id===S.user?'me':'',(i<2&&d>1)||(i===0&&d===1)?'up':'',i>=st.length-2?'dn':'',d===1&&i>0&&i<7&&S.ct!==undefined?'cq':''].join(' ');
     h+=`<tr class="${cls}"><td>${i+1}</td><td class="l" onclick="showTeam(${c.id})" style="cursor:pointer">${FLAG[c.cty]} ${chip(c,1)}</td><td>${c.t.J}</td><td>${c.t.V}</td><td>${c.t.E}</td><td>${c.t.D}</td><td>${c.t.GP}-${c.t.GC}</td><td>${c.t.GP-c.t.GC}</td><td><b>${pts(c)}</b></td></tr>`});
-  h+=`</table></div><div class="pc muted">Ao subir, o elenco ganha +${DSTEP} de força; ao cair, perde ${DSTEP}. ${d===1?'1º é campeão. Os 7 primeiros vão à Copa Continental da próxima temporada. ':'Os 2 primeiros sobem. '}${d<4?'Os 2 últimos caem.':'Os 2 últimos saem do jogo, e entram 2 clubes dos mesmos países.'}</div></div>`;
+  h+=`</table></div><div class="pc muted">Ao subir, o elenco ganha +${DSTEP} de força; ao cair, perde ${DSTEP}. Metade vem nas ${ADAPT} primeiras rodadas. ${d===1?'1º é campeão. Os 7 primeiros vão à Copa Continental da próxima temporada. ':'Os 2 primeiros sobem. '}${d<4?'Os 2 últimos caem.':'Os 2 últimos saem do jogo, e entram 2 clubes dos mesmos países.'}</div></div>`;
   const sc=st.flatMap(c=>c.pl.map(p=>({p,c}))).filter(x=>x.p.g>0).sort((a,b)=>b.p.g-a.p.g).slice(0,10);
   h+=`<div class="win"><div class="tb">Artilharia da Divisão ${d}</div><div class="inset">${sc.length?sc.map((x,i)=>`<div class="mrow row"><b>${i+1}.</b><span class="grow">${Lp(x.p)}</span><span onclick="showTeam(${x.c.id})" style="cursor:pointer">${chip(x.c,1)}</span><span class="led">${x.p.g}</span></div>`).join(''):'<div class="pc muted">Nenhum gol ainda.</div>'}</div></div>`;
 

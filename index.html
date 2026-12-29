@@ -316,13 +316,15 @@ const ILO=[60,50,42,34],IHI=[96,77,65,57],band=s=>s>=80?0:s>=60?1:s>=40?2:3,islo
 const ov=(s,x)=>{const i=band(s);return ILO[i]+(s+(x||0)-OMIN[i])*islope(i)};
 const os=p=>ov(p.s);
 const fixS=p=>p.nat===null&&!!FIXS[p.n];
+// craque fixo no time do usuário: sempre titular, sem lesão nem suspensão
+const starU=(c,p)=>!!c&&c.id===S.user&&fixS(p);
 // p.x guarda o que passa da faixa, para cima ou para baixo, e volta quando o jogador muda de divisão
 const trueS=p=>p.s+(p.x||0);
 // força normal, sem a fase e sem os limites da divisão; a fase parte do teto (ou do piso) de quem passa da faixa
 const norm=p=>p.s-(p.o||0)+(p.x||0);
 // perto do limite a força é comprimida, para sobrar espaço para a fase nos dois sentidos
 function inBand(n,div){const lo=OMIN[div-1],hi=OMAX[div-1];if(div>1&&n>hi-4)return Math.round(hi-4+3*(1-Math.exp((hi-4-n)/6)));if(div<4&&n<lo+4)return Math.round(lo+4-3*(1-Math.exp((n-lo-4)/6)));return clamp(n,lo,hi)}
-function capP(p,div){const n=norm(p),lo=fixS(p)?90:OMIN[div-1],hi=fixS(p)?99:OMAX[div-1],b=fixS(p)?clamp(n,lo,hi):inBand(n-(p.d||0),div);p.o=clamp(p.o||0,Math.max(-OCAP,lo-b),Math.min(OCAP,hi-b));p.s=b+p.o;p.x=fixS(p)?0:n-b;if(!p.x)delete p.x}
+function capP(p,div){if(fixS(p)){p.s=FIXS[p.n];p.o=0;delete p.d;delete p.x;return}const n=norm(p),lo=OMIN[div-1],hi=OMAX[div-1],b=inBand(n-(p.d||0),div);p.o=clamp(p.o||0,Math.max(-OCAP,lo-b),Math.min(OCAP,hi-b));p.s=b+p.o;p.x=n-b;if(!p.x)delete p.x}
 function toBand(p,div){const i=div-1,k=islope(i),o=p.o||0,v=trueS(p)-o;delete p.x;if(fixS(p))return;p.o=clamp(Math.round(o/k),-OCAP,OCAP);p.s=Math.round(OMIN[i]+(v-ILO[i])/k)+p.o;capP(p,div)}
 function shiftP(p,from,to){if(from===to)return;if(!S.sc2){p.s=clamp(Math.round(trueS(p)+5*(from-to)),25,99);delete p.x;return}if(fixS(p))return;p.s+=DSTEP*(from-to);delete p.d;capP(p,to)}
 function shiftTo(p,from,to){const q={...p};shiftP(q,from,to);return q.s}
@@ -357,7 +359,7 @@ const COACH={'0506':{'São Paulo':'Paulo Autuori','Internacional':'Muricy Ramalh
 function coachFor(name,cty){const m=COACH[(S&&S.ds)||'0506']||{};return m[name]||(pick(NAMES[cty].f)+' '+pick(NAMES[cty].s))}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]);
 const coachName=c=>c.id===S.user?esc(S.coach||'Treinador'):(c.coach||'');
-const FIXS={'Ronaldo':98};
+const FIXS={'Ronaldo':100};
 // Elencos 2005/06 — "Pos Nome Força Idade". Força relativa dentro do clube (o nível do clube vem da divisão).
 const SQ={
 'Barcelona':'G Víctor Valdés 85 23|G Jorquera 70 26|D Puyol 88 27|D Márquez 85 26|D Oleguer 78 25|D Belletti 80 29|D Van Bronckhorst 82 30|D Sylvinho 79 31|D Edmílson 82 29|M Xavi 87 25|M Deco 90 28|M Iniesta 84 21|M Van Bommel 84 28|M Motta 79 23|M Gabri 76 26|A Ronaldinho 97 25|A Eto’o 92 24|A Messi 85 18|A Larsson 84 33|A Giuly 83 29|A Maxi López 74 21',
@@ -1427,7 +1429,7 @@ function cupDraw(){const c=S.cup;let pool;const N=c.alive.length;let P=1;while(P
   c.pairs=[];for(let i=0;i<pool.length;i+=2)c.pairs.push([pool[i],pool[i+1]])}
 function standings(d){return S.clubs.filter(c=>c.div===d).sort((a,b)=>pts(b)-pts(a)||(b.t.GP-b.t.GC)-(a.t.GP-a.t.GC)||b.t.GP-a.t.GP||a.name.localeCompare(b.name))}
 const pts=c=>c.t.V*3+c.t.E;
-function autoLineup(c){const [d,m,a]=FORM[c.form];const by=pos=>c.pl.filter(p=>p.p===pos&&avail(p)).sort((x,y)=>eff(y)-eff(x));const lu=[];
+function autoLineup(c){c.pl.forEach(p=>{if(starU(c,p)){p.inj=0;p.sus=0}});const [d,m,a]=FORM[c.form];const by=pos=>c.pl.filter(p=>p.p===pos&&avail(p)).sort((x,y)=>starU(c,y)-starU(c,x)||eff(y)-eff(x));const lu=[];
   const take=(arr,n)=>arr.slice(0,n).forEach(p=>lu.push(p.id));take(by('G'),1);take(by('D'),d);take(by('M'),m);take(by('A'),a);
   if(lu.length<11){for(const p of c.pl.filter(p=>p.p!=='G'&&!lu.includes(p.id)&&avail(p)).sort((x,y)=>eff(y)-eff(x))){if(lu.length>=11)break;lu.push(p.id)}}
   c.lu=lu}
@@ -1487,14 +1489,14 @@ function nick(p,c){c=c||S.clubs.find(k=>k.pl.includes(p));if(!c)return'';const b
 const nkTag=(p,c)=>{if(LIVE)return'';const n=nick(p,c)||p.nk||'';return n?` <i class="nk">“${n}”</i>`:''};
 function goal(m,s,min,pk){const p=pk||scorer(m,s);if(!p)return;p.g++;if(m['s0'+s]&&!m['s0'+s].includes(p.id))p.sg=(p.sg||0)+1;
   if(!S.atg)S.atg={};const rec=S.atg[p.id]||(S.atg[p.id]={n:p.n,g:0});rec.g++;rec.c=s==='h'?m.h:m.a;m['g'+s]++;m.ev.push({m:min,s,t:'g',i:p.id,x:short(p.n)+(pk?' (P)':'')});m.lg=min;m.lgs=s}
-function red(m,s,min){const ids=m['l'+s],map=m['m'+s];const cand=ids.filter(id=>map[id].p!=='G');if(!cand.length)return;
+function red(m,s,min){const ids=m['l'+s],map=m['m'+s];const cand=ids.filter(id=>map[id].p!=='G'&&!starU(club(s==='h'?m.h:m.a),map[id]));if(!cand.length)return;
   const id=pick(cand);ids.splice(ids.indexOf(id),1);m['o'+s].push(id);m.ev.push({m:min,s,t:'r',i:id,x:short(map[id].n)+' (2 jogos)'});m.pend.push({id,s,k:'sus',n:2});m['r'+s]=rr(m,s)}
-function yellow(m,s,min){const ids=m['l'+s],map=m['m'+s],cand=ids.filter(id=>map[id].p!=='G');if(!cand.length)return;
+function yellow(m,s,min){const ids=m['l'+s],map=m['m'+s],cand=ids.filter(id=>map[id].p!=='G'&&!starU(club(s==='h'?m.h:m.a),map[id]));if(!cand.length)return;
   const w=cand.map(id=>(({D:3,M:2,A:1})[map[id].p]||1)*(m.yc[id]?0.15:1));let r=Math.random()*w.reduce((a,b)=>a+b,0),id=cand[0];for(let i=0;i<cand.length;i++){r-=w[i];if(r<=0){id=cand[i];break}}
   if(m.yc[id]){ids.splice(ids.indexOf(id),1);m['o'+s].push(id);m.pend=m.pend.filter(x=>!(x.id===id&&x.k==='yc'));m.pend.push({id,s,k:'sus',n:1,y2:1});
     m.ev.push({m:min,s,t:'y2',i:id,x:short(map[id].n)+' (1 jogo)'});m['r'+s]=rr(m,s)}
   else{m.yc[id]=1;m.pend.push({id,s,k:'yc'});m.ev.push({m:min,s,t:'y',i:id,x:short(map[id].n)})}}
-function injure(m,s,min){const ids=m['l'+s],map=m['m'+s];if(!ids.length)return;const w=ids.map(i=>110-(map[i].fit??100));let r=Math.random()*w.reduce((x,y)=>x+y,0),id=ids[0];for(let i=0;i<ids.length;i++){r-=w[i];if(r<=0){id=ids[i];break}}const p=map[id];
+function injure(m,s,min){const ids=m['l'+s],map=m['m'+s];const cd=ids.filter(i=>!starU(club(s==='h'?m.h:m.a),map[i]));if(!cd.length)return;const w=cd.map(i=>110-(map[i].fit??100));let r=Math.random()*w.reduce((x,y)=>x+y,0),id=cd[0];for(let i=0;i<cd.length;i++){r-=w[i];if(r<=0){id=cd[i];break}}const p=map[id];
   const n=Math.random()<0.12?RI(6,12):RI(1,4);ids.splice(ids.indexOf(id),1);m['o'+s].push(id);m.pend.push({id,s,k:'inj',n});
   m.ev.push({m:min,s,t:'i',i:id,x:`${short(p.n)} (${n} jogo${n>1?'s':''})`});
   const C=club(s==='h'?m.h:m.a),isU=C.id===S.user,used=isU?LIVE.subs:m.sc[s];
@@ -1910,8 +1912,8 @@ function sitMk(k,a){const D=SIT[k],u=club(S.user),fp=pfind(a.pid),fq=pfind(a.q);
   let O=D.o.map((o,i)=>[o,i]);if(k==='imprensa'){const x=Math.random()<0.5?2:3;O=O.filter(z=>z[1]!==x)}
   return{t:a.t,h:f(H[a.h]),o:O.map(([o,i])=>evBtn(plain(f(bag('l_'+k+i,o.l))),act(o,i)))}}
 const EVT={
-  treino:{gen(u){const c=u.pl.filter(p=>avail(p));return c.length>10?{pid:pick(c).id}:null},
-    mk(a){const f=pfind(a.pid);if(!f||f[0].id!==S.user)return null;const[c,p]=f;
+  treino:{gen(u){const c=u.pl.filter(p=>avail(p)&&!starU(u,p));return c.length>10?{pid:pick(c).id}:null},
+    mk(a){const f=pfind(a.pid);if(!f||f[0].id!==S.user||starU(...f))return null;const[c,p]=f;
       return{t:'🚑 Lesão no treino',h:`${Lp(p)} ${bag('x_treino',['tropeçou no cone que ele mesmo montou','bateu o joelho na trave durante o aquecimento','sentiu a coxa ao apostar corrida com o preparador','torceu o tornozelo comemorando um gol de treino','levou uma bolada do próprio goleiro','escorregou na escada do ônibus','pisou em falso no rachão','levou uma dividida do roupeiro','tentou uma bicicleta e caiu mal','escorregou no gramado molhado'])}. O departamento médico já está a postos.`,
         o:[evBtn('Que azar...',()=>{const n=RI(1,3);p.inj=Math.max(p.inj||0,n);autoReplace(c,1);return{n:`🚑 ${Lp(p)} se machucou no treino e fica fora ${n} jogo${n>1?'s':''}.`,h:`DM EM ALERTA: ${nkn(p,c)} se machuca no treino e vira dúvida`}})]}}},
   briga:{gen(u){const c=u.pl.filter(p=>p.p!=='G');if(c.length<6)return null;const a=pick(c),b=pick(c.filter(x=>x.id!==a.id));return{a:a.id,b:b.id}},
@@ -1938,15 +1940,15 @@ const EVT={
     mk(a){const u=club(S.user);return{t:'🌱 Joia da base',h:`Um ${POSN[a.pos]} de ${RI(17,18)} anos ${bag('x_base',['vem destruindo nos juvenis. O treinador da base jura que ele é diferente.','fez quatro gols no último jogo da base, um deles do meio-campo.','deixou dois titulares no chão durante o coletivo.','foi descoberto jogando descalço na rua do estádio.'])}`,
       o:[evBtn('Promover ao profissional',()=>{if(u.pl.length>=32)return{t:'Plantel cheio'};const p=genPlayer(u.cty,a.pos,u.str+RI(2,8),RI(17,18));toBand(p,u.div);u.pl.push(p);return{n:`🌱 Garoto da base promovido: ${Lp(p)} (${p.p}, ${p.s}).`,h:`NASCE UMA ESTRELA? ${Lp(p)}, ${p.a} anos, sobe da base para o profissional`}}),
         evBtn('Deixar mais um ano na base',()=>({n:'🌱 A joia da base seguirá mais um ano nos juvenis.'}))]}}},
-  atraso:{gen(u){const c=u.pl.filter(p=>avail(p));return c.length?{pid:pick(c).id}:null},
-    mk(a){const f=pfind(a.pid);if(!f||f[0].id!==S.user)return null;const[u,p]=f;
+  atraso:{gen(u){const c=u.pl.filter(p=>avail(p)&&!starU(u,p));return c.length?{pid:pick(c).id}:null},
+    mk(a){const f=pfind(a.pid);if(!f||f[0].id!==S.user||starU(...f))return null;const[u,p]=f;
       return{t:'⏰ Chegou atrasado',h:`${Lp(p)} apareceu no treino ${bag('x_atraso',['uma hora depois, dizendo que errou o caminho do CT','de carona no caminhão do gás','com duas chuteiras do pé esquerdo','no fim do aquecimento, pela porta dos fundos','jurando que o treino era à tarde','de pijama, porque “saiu correndo”','40 minutos atrasado, ainda com cara de sono','com a camisa do rival por baixo do agasalho','dizendo que o despertador não tocou','com uma desculpa criativa sobre o trânsito'])}.`,
         o:[evBtn('Multar',()=>{moneyEv(u,2e5);boAdd(1);if(Math.random()<0.4)p.unh=true;return{n:`💸 ${Lp(p)} foi multado por indisciplina.`,h:`MULTA NO BOLSO: ${nkn(p,u)} paga caro por chegar atrasado`}}),
           evBtn('Relevar',()=>{chemAdd(u,-3);return{n:`😌 O técnico relevou o atraso de ${Lp(p)}. Os outros jogadores reclamaram.`,h:`SOLTO DEMAIS? Técnico releva atraso e vestiário comenta`}}),
           evBtn('Afastar do próximo jogo',()=>{p.sus=Math.max(p.sus||0,1);autoReplace(u,1);chemAdd(u,3);if(Math.random()<0.6)p.unh=true;return{n:`🚷 ${Lp(p)} foi afastado por um jogo por indisciplina.`,h:`PUNIÇÃO EXEMPLAR: ${nkn(p,u)} é cortado do próximo jogo`}})]}}},
   amistoso:{gen(u){return u.pl.length>=18?{amt:[3e6,1.5e6,8e5,4e5][u.div-1]}:null},
     mk(a){const u=club(S.user);return{t:'🏟️ Convite para um amistoso',h:`${bag('x_ami',['Um clube de fora oferece','Uma prefeitura vai inaugurar um estádio e oferece','Um milionário quer ver o time no aniversário dele e paga','Um time de veteranos quer uma revanche de 20 anos atrás e oferece'])} ${fm(a.amt)} por um amistoso no meio da semana. O dinheiro é bom, mas cansa o elenco.`,
-      o:[evBtn('Aceitar',()=>{moneyEv(u,a.amt);u.pl.forEach(p=>{p.fit=Math.max(50,(p.fit??100)-12)});const c=u.pl.filter(p=>avail(p));let h=`AMISTOSO RENDE ${fm(a.amt)} e deixa o ${Lc(u)} cansado`;
+      o:[evBtn('Aceitar',()=>{moneyEv(u,a.amt);u.pl.forEach(p=>{p.fit=Math.max(50,(p.fit??100)-12)});const c=u.pl.filter(p=>avail(p)&&!starU(u,p));let h=`AMISTOSO RENDE ${fm(a.amt)} e deixa o ${Lc(u)} cansado`;
           if(c.length&&Math.random()<0.3){const p=pick(c);p.inj=Math.max(p.inj||0,RI(1,2));autoReplace(u,1);return{n:`🏟️ Amistoso rendeu ${fm(a.amt)}, mas ${Lp(p)} se machucou.`,h:`PREÇO ALTO: amistoso rende ${fm(a.amt)} e custa ${nkn(p,u)}`}}
           return{n:`🏟️ Amistoso rendeu ${fm(a.amt)}, mas o elenco ficou cansado.`,h}}),
         evBtn('Recusar',()=>{fanAdd(-1);return{n:'🏟️ O clube recusou o amistoso para poupar o elenco.'}})]}}},
@@ -1957,7 +1959,7 @@ const EVT={
   gramado:{gen(u){const c=[2e6,1e6,5e5,3e5][u.div-1];return u.money>c*2?{cost:c}:null},
     mk(a){const u=club(S.user);return{t:'🌧️ Gramado destruído',h:`${bag('x_gram',['A chuva da semana deixou o ${E} parecendo um pasto.','Um show no fim de semana acabou com o gramado do ${E}.','Uma praga de lagartas jantou metade do gramado do ${E}.','O sol forte deixou o gramado do ${E} da cor de palha.']).replace('${E}',esc(u.st))} A reforma custa ${fm(a.cost)}.`,
       o:[evBtn(`Reformar (${fm(a.cost)})`,()=>{moneyEv(u,-a.cost);boAdd(1);return{n:`🌱 Gramado do ${esc(u.st)} reformado por ${fm(a.cost)}.`,h:`TAPETE VERDE: ${esc(u.st)} ganha gramado novo`}}),
-        evBtn('Deixar do jeito que está',()=>{chemAdd(u,-2);const c=u.pl.filter(p=>avail(p));if(c.length&&Math.random()<0.4){const p=pick(c);p.inj=Math.max(p.inj||0,RI(1,3));autoReplace(u,1);return{n:`🌧️ O gramado ruim custou caro: ${Lp(p)} se machucou.`,h:`CAMPO IMPRATICÁVEL: ${nkn(p,u)} se lesiona no ${esc(u.st)}`}}
+        evBtn('Deixar do jeito que está',()=>{chemAdd(u,-2);const c=u.pl.filter(p=>avail(p)&&!starU(u,p));if(c.length&&Math.random()<0.4){const p=pick(c);p.inj=Math.max(p.inj||0,RI(1,3));autoReplace(u,1);return{n:`🌧️ O gramado ruim custou caro: ${Lp(p)} se machucou.`,h:`CAMPO IMPRATICÁVEL: ${nkn(p,u)} se lesiona no ${esc(u.st)}`}}
           return{n:'🌧️ O clube deixou o gramado como estava, e o elenco reclamou.',h:`BURACOS E POÇAS: ${esc(u.st)} segue sem reforma`}})]}}}
 };
 function maybeEvent(){if(!S||S.fired||S.over||S.user<0)return;S.evcd=(S.evcd==null?2:S.evcd)-1;if(S.evcd>0)return;if(Math.random()>0.55)return;
@@ -2197,13 +2199,13 @@ function ctStatus(id){const C=S.ct;if(!C||!ctIn(id))return'';if(C.champ===id)ret
 // p.o é o quanto o jogador está acima ou abaixo da força normal dele (de -5 a +5)
 function oscil(ms){const tg={};for(let d=1;d<=4;d++){const st=standings(d),n=st.length;st.forEach((c,i)=>tg[c.id]=c.t.J>=3?2-4*i/(n-1):0)}
   ms.forEach(m=>[['h',m.h,m.gh-m.ga,m.ga],['a',m.a,m.ga-m.gh,m.gh]].forEach(([s,id,df,gc])=>{const c=club(id),pl=new Set(m['l'+s].concat(m['o'+s])),gb=goalsBy(m,s),i=c.div-1;
-  c.pl.forEach(p=>{if(p.d){p.d-=Math.sign(p.d);if(!p.d)delete p.d}capP(p,c.div);const o=p.o||0,on=pl.has(p.id),q=(o-tg[id])/4;let up=Math.max(0.01,0.12*(1-q)),dn=Math.max(0.01,0.12*(1+q));
+  c.pl.forEach(p=>{if(fixS(p))return capP(p,c.div);if(p.d){p.d-=Math.sign(p.d);if(!p.d)delete p.d}capP(p,c.div);const o=p.o||0,on=pl.has(p.id),q=(o-tg[id])/4;let up=Math.max(0.01,0.12*(1-q)),dn=Math.max(0.01,0.12*(1+q));
     if(on){if(df>0)up+=0.05;else if(df<0)dn+=0.05;up+=0.1*Math.min(3,gb[p.id]||0);if((p.p==='G'||p.p==='D')&&gc===0)up+=0.04;if((p.p==='G'||p.p==='D')&&gc>=3)dn+=0.06}
     if(p.inj>0)dn+=0.05;const x=Math.random();
-    if(x<up){if(o<OCAP&&(p.s<OMAX[i]||(fixS(p)&&p.s<99))){p.s++;p.o=o+1;capP(p,c.div);if(id===S.user&&p.o===3)news(`📈 ${Lp(p)} vive grande fase: força ${p.s}.`)}}
+    if(x<up){if(o<OCAP&&p.s<OMAX[i]){p.s++;p.o=o+1;capP(p,c.div);if(id===S.user&&p.o===3)news(`📈 ${Lp(p)} vive grande fase: força ${p.s}.`)}}
     else if(x<up+dn){if(o>-OCAP&&p.s>OMIN[i]){p.s--;p.o=o-1;capP(p,c.div);if(id===S.user&&p.o===-3)news(`📉 ${Lp(p)} vive má fase: força ${p.s}.`)}}})}))}
 const oTag=p=>p.o?` <span class="osc ${p.o>0?'u':'d'}">${p.o>0?'▲':'▼'}${Math.abs(p.o)}</span>`:'';
-const oKV=p=>`<span>Fase</span><b>${p.o?`${p.o>0?'boa':'ruim'}${oTag(p)} (normal: ${p.s-p.o})`:'normal'}</b>${p.d?`<span>${p.d>0?'Adaptação à divisão':'Embalo da divisão de cima'}</span><b>mais ${Math.abs(p.d)} rodada${Math.abs(p.d)>1?'s':''}</b>`:''}${(()=>{const n=norm(p),d=band(p.s);return n>OMAX[d]||n<OMIN[d]})()?`<span>${p.x>0?'Acima da faixa da divisão':'Abaixo da faixa da divisão'}</span><b>limitado a ${p.s-(p.o||0)} (seria ${norm(p)})</b>`:''}`;
+const oKV=p=>`<span>Fase</span><b>${p.o?`${p.o>0?'boa':'ruim'}${oTag(p)} (normal: ${p.s-p.o})`:'normal'}</b>${p.d?`<span>${p.d>0?'Adaptação à divisão':'Embalo da divisão de cima'}</span><b>mais ${Math.abs(p.d)} rodada${Math.abs(p.d)>1?'s':''}</b>`:''}${(()=>{const n=norm(p),d=band(p.s);return !fixS(p)&&(n>OMAX[d]||n<OMIN[d])})()?`<span>${p.x>0?'Acima da faixa da divisão':'Abaixo da faixa da divisão'}</span><b>limitado a ${p.s-(p.o||0)} (seria ${norm(p)})</b>`:''}`;
 
 /* ===================== CONTRATOS, EMPRÉSTIMOS E DISPUTAS ===================== */
 const ssn=y=>`${y}/${String(y+1).slice(-2)}`;
@@ -2316,7 +2318,7 @@ function rStart(){$('#nav').style.display='none';$('#top').innerHTML=`<div class
     <p><b>Pênaltis.</b> Quando o seu time tem um pênalti, o jogo para e você escolhe o batedor. Contam a força, a posição e o goleiro. Na Copa, empate leva à disputa, com um batedor por vez. Com ⏭ Fim, os pênaltis do tempo normal são automáticos.</p>
     <p><b>Clima e clássicos.</b> Chuva, temporal e neve afastam público. Temporal e neve também diminuem os gols, e o calorão cansa mais. Clássico enche o estádio e pesa em dobro no humor da torcida.</p>
     <p><b>Troféus e currículo.</b> Ficam na aba Histórico, com as conquistas e as capas de jornal da sua carreira.</p>
-    <p><b>Força.</b> Cada divisão tem a sua faixa: 80 a 99 na 1ª, 60 a 79 na 2ª, 40 a 59 na 3ª e 20 a 39 na 4ª. Quem sobe de divisão ganha +15, e quem cai perde 15, sempre dentro da faixa nova. Para o elenco do clube, metade da mudança vem aos poucos, nas 7 primeiras rodadas. Nas transferências, ela é imediata. Durante a liga, a força de cada jogador oscila até 5 pontos para cima (▲) ou para baixo (▼) do normal dele, conforme os jogos, os gols, a posição do time na tabela e a sorte. Quem está na ponta tende a subir, e quem está embaixo, a cair. Quem é bom demais para a divisão joga perto do teto e volta à força completa quando sobe. O Ronaldo é a exceção e mantém a força de craque em qualquer divisão.</p>
+    <p><b>Força.</b> Cada divisão tem a sua faixa: 80 a 99 na 1ª, 60 a 79 na 2ª, 40 a 59 na 3ª e 20 a 39 na 4ª. Quem sobe de divisão ganha +15, e quem cai perde 15, sempre dentro da faixa nova. Para o elenco do clube, metade da mudança vem aos poucos, nas 7 primeiras rodadas. Nas transferências, ela é imediata. Durante a liga, a força de cada jogador oscila até 5 pontos para cima (▲) ou para baixo (▼) do normal dele, conforme os jogos, os gols, a posição do time na tabela e a sorte. Quem está na ponta tende a subir, e quem está embaixo, a cair. Quem é bom demais para a divisão joga perto do teto e volta à força completa quando sobe. O Ronaldo é a exceção: tem sempre força 100, em qualquer divisão e sem oscilar. No seu time, ele é sempre titular e não se lesiona nem é suspenso.</p>
     <p><b>Elenco.</b> Contratações derrubam o entrosamento, que volta a subir com os jogos. Mais de 4 estrelas no elenco e craques esquecidos no banco pesam no vestiário. Jogar sem descanso cansa (🔋), e a escalação automática troca quem está cansado quando há alguém rendendo mais. Jogador fora de posição rende menos, e os times menores jogam a partida da vida contra o líder e o campeão.</p>
     <p><b>Apelidos.</b> Os jogadores ganham apelidos conforme o perfil e o desempenho na temporada, como Matador, Artilheiro, Talismã, Paredão, Craque do time, Xerife, Maestro, Goleirão, Raçudo, Sarrafeiro, Açougueiro, Vidraça, Caneleiro, Cordeirinho, Garoto prodígio, Vovô e Pé-de-chinelo.</p>
     <p><b>Cartões e lesões.</b> 3 amarelos dão 1 jogo de suspensão. O segundo amarelo no mesmo jogo dá 1 jogo, e o vermelho direto, 2. Lesões tiram o jogador por alguns jogos. O jogo escala sozinho os 11 melhores disponíveis para o seu esquema.</p>

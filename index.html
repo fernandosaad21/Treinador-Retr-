@@ -1490,9 +1490,9 @@ function teamK(c){if(c.wc)return 1;const chem=c.chem??90,st=DIVBASE[c.div-1]+16,
 function posPen(c,ids){const [d,m,a]=FORM[c.form],n={G:0,D:0,M:0,A:0};ids.forEach(id=>{const p=c.pl.find(x=>x.id===id);if(p)n[p.p]++});
   const mD=Math.max(0,d-n.D),mM=Math.max(0,m-n.M),mA=Math.max(0,a-n.A);return{a:(1-0.05*mA)*(1-0.025*mM),d:(1-0.06*mD)*(1-0.025*mM)}}
 function rr(m,s){const r=rate(m['m'+s],m['l'+s]),k=m['k'+s]||1,pp=m['p'+s]||{a:1,d:1};return{att:r.att*k*pp.a,def:r.def*k*pp.d}}
-function condUpdate(C,played,hot){const ct=invL(C,'ct');C.chem=Math.min(100,(C.chem??90)+3);const st=DIVBASE[C.div-1]+16;
+function condUpdate(C,played,hot,away){const ct=invL(C,'ct'),P=C.pg||{};if(P.fis)C.pl.forEach(p=>{if(p.inj>1&&Math.random()<0.35)p.inj--});C.chem=Math.min(100,(C.chem??90)+3);const st=DIVBASE[C.div-1]+16;
   C.pl.forEach(p=>{const pl=played.includes(p.id);
-    p.fit=pl?Math.max(50,(p.fit??100)-(6+(hot?1.5:0)+Math.max(0,p.a-30)*0.5)*(1-0.05*ct)):Math.min(100,(p.fit??100)+12+0.6*ct);
+    p.fit=pl?Math.max(50,(p.fit??100)-(6+(hot?1.5:0)+Math.max(0,p.a-30)*0.5)*(1-0.05*ct)*(P.voo&&away?0.75:1)):Math.min(100,(p.fit??100)+12+0.6*ct+(P.nut?4:0));
     if(os(p)>=st&&avail(p)){if(pl){p.bc=0;if(p.unh){p.unh=false;if(C.id===S.user)news(`🙂 ${Lp(p)} voltou a ficar contente no elenco.`)}}
       else{p.bc=(p.bc||0)+1;if(p.bc>=3&&!p.unh){p.unh=true;if(C.id===S.user)news(`😠 ${Lp(p)} está insatisfeito por ficar no banco e afeta o vestiário.`)}}}})}
 // time a ser batido: cada título da 1ª divisão ou do Mundial nas 3 últimas temporadas motiva os adversários (vale para qualquer clube)
@@ -1680,7 +1680,7 @@ function takeJob(id){const c=club(id);cvInit();{const o=club(S.user),e=cvPush(o,
 function endLive(){if(LIVE&&LIVE.e.t==='W')return wcEndLive();clearTimeout(T);LIVE=null;UI.tab='home';render();covNext();if(S.fired){fireModal();return}if(boardShow())return;afterLive()}
 function afterLive(){if(evNext())return;if(S.over)seasonPrompt()}
 function finishEvent(){if(LIVE.e.t==='W')return wcFinish();const e=LIVE.e,isL=e.t==='L',isK=e.t==='K';S.fin.gate=0;S.fin.att=0;
-  LIVE.ms.forEach(m=>{const H=club(m.h),A=club(m.a);discipline(m,H,A);condUpdate(H,m.lh.concat(m.oh),m.wx.k==='calor');condUpdate(A,m.la.concat(m.oa),m.wx.k==='calor');
+  LIVE.ms.forEach(m=>{const H=club(m.h),A=club(m.a);discipline(m,H,A);condUpdate(H,m.lh.concat(m.oh),m.wx.k==='calor');condUpdate(A,m.la.concat(m.oa),m.wx.k==='calor',1);
     if(isL){upd(H,m.gh,m.ga);upd(A,m.ga,m.gh)}else if(isKO(e)){if(m.gh===m.ga&&!m.pen)pens(m);m.w=m.gh>m.ga?m.h:m.gh<m.ga?m.a:m.pw}
     const att=m.att,D=matchday(H,A,m);H.money+=mdNet(D);
     if(H.id===S.user){S.fin.gate=D.g;led('gate',D.g);led('bar',D.b);led('box',D.x);led('park',D.p);led('open',-D.e);S.md={...D,o:A.name,s:season()};LIVE.md=S.md;S.fin.att=att;const Q=S.aud||(S.aud={s:0,n:0,hist:[],max:0,maxT:''});Q.s+=att;Q.n++;if(att>Q.max){Q.max=att;Q.maxT=`${A.name} · ${season()}`}}
@@ -1696,7 +1696,7 @@ function finishEvent(){if(LIVE.e.t==='W')return wcFinish();const e=LIVE.e,isL=e.
   S.clubs.forEach(c=>{const fam=1+(PRESTIGE[c.name]||0)/8,dv=c.div-1,n=S.nr||22,isU=c.id===S.user,mk1=1+0.1*invL(c,'mkt'),add=(k,v)=>{c.money+=v;if(isU){S.led=S.led||{};S.led[k]=(S.led[k]||0)+v}};
     if(!isK){add('wages',-wages(c));add('youth',-ix()*[5e5,2.5e5,1.2e5,6e4][dv])}
     if(isL){add('tv',tvQ(c));add('spon',ix()*[40e6,15e6,6e6,2e6][dv]*fam*mk1/n);add('merch',ix()*[30e6,10e6,4e6,1.5e6][dv]*fam*mk1*(0.5+(isU?(S.fan??60):60)/100)/n);
-      add('coach',-ix()*[6e6,2.5e6,1e6,4e5][dv]*fam/n);add('stad',-ix()*c.cap*40/n);const q=invSum(c);if(q)add('maint',-q*ix()*INVM[dv]);const M=musIn(c);if(M)add('mus',M);if(isU){if(c.nm)add('nome',c.nm.v/n);socStep(c);add('socio',socIn(c))}else aiRec(c,n)}
+      add('coach',-ix()*[6e6,2.5e6,1e6,4e5][dv]*fam/n);add('stad',-ix()*c.cap*40/n);const q=invSum(c);if(q)add('maint',-q*ix()*INVM[dv]);if(c.pg){let t=0;for(const k in PRG)if(c.pg[k])t+=prgCost(c,k);if(t)add('prog',-t);if(isU&&t&&c.money<0){c.pg={};news('✂️ Sem dinheiro em caixa, o clube suspendeu os programas permanentes. Reative em Clube, Estrutura, quando as contas melhorarem.')}}const M=musIn(c);if(M)add('mus',M);if(isU){if(c.nm)add('nome',c.nm.v/n);socStep(c);add('socio',socIn(c))}else aiRec(c,n)}
     if(LIVE.ms.some(m=>m.a===c.id))add('travel',-ix()*[3e5,1.5e5,8e4,4e4][dv])});
   bichoPay();
   const u=club(S.user);S.fin.wages=isK?0:wages(u);S.fin.tv=isL?tvQ(u):0;
@@ -2244,6 +2244,10 @@ const actWait=k=>{const x=S.act&&S.act[k];return x&&x.s===S.season?Math.max(0,5-
 function actBuy(k){const u=club(S.user),v=Math.round(ix()*ACTC[u.div-1]/1e4)*1e4;if(actWait(k))return;if(u.money<v)return toast('Dinheiro insuficiente');moneyEv(u,-v,'act');(S.act=S.act||{})[k]={s:S.season,e:S.ev};
   if(k==='rec'){u.pl.forEach(p=>p.fit=Math.min(100,(p.fit??100)+12));news(`🧊 Semana de recuperação no ${Lc(u)}: o elenco ganhou 12 pontos de condição.`);toast('Elenco recuperado: +12 de condição')}
   else{fanAdd(10);news(`🎉 Festa da torcida do ${Lc(u)}: a arquibancada está animada.`);toast('A torcida adorou')}save();render()}
+// programas permanentes: custo por rodada da liga, ligam e desligam quando quiser
+const PRG={nut:['🥗','Nutrição e fisiologia',3.5e5,'Quem descansa recupera 4 pontos de condição a mais por rodada.'],voo:['✈️','Voos fretados',3e5,'O elenco cansa 25% menos nos jogos fora de casa.'],fis:['🩺','Fisioterapia intensiva',2.5e5,'Lesões de mais de um jogo podem terminar antes: 35% de chance por rodada de cortar um jogo da ausência.']};
+const prgCost=(c,k)=>PRG[k][2]*INVD[c.div-1]*ix();
+function prgSet(k){const u=club(S.user);u.pg=u.pg||{};if(!u.pg[k]&&u.money<=0)return toast('Sem dinheiro em caixa');u.pg[k]=u.pg[k]?0:1;save();rClub()}
 function setBicho(n){S.bicho=n;save();rClub()}
 function bichoPay(){const m=LIVE&&LIVE.um;if(!m||!m.bi)return;const w=m.w!=null?m.w===S.user:(m.h===S.user?m.gh>m.ga:m.ga>m.gh);if(w){const u=club(S.user);moneyEv(u,-ix()*BICHO[m.bi]*INVD[u.div-1],'bicho')}}
 function youth(u){const l=invL(u,'base'),j=Math.random()<0.08+0.05*l,n={G:1,D:3,M:3,A:3},r=RI(1,10);let t=0,pos='M';for(const k in n){t+=n[k];if(r<=t){pos=k;break}}
@@ -2256,9 +2260,9 @@ function promo(id){const u=club(S.user),L=baseL(),p=L.find(x=>x.id===id);if(!p)r
 // cota de TV: corrigida todo começo de temporada, para todos os clubes
 // índice geral (TV, patrocínio, lojas, obras...) e índice do mercado da bola (salários e preços de jogadores)
 const ix=()=>S.eco?S.tvx||1:1;
-const TXL=[130e6,60e6,28e6,13e6],TXR=0.35,taxLim=d=>TXL[d-1]*(S.tvx||1);
+const TXL=[130e6,60e6,28e6,13e6],TXR=0.25,taxLim=d=>TXL[d-1]*(S.tvx||1);
 const taxOf=(c,d)=>Math.max(0,Math.round((c.money-taxLim(d||c.div))*TXR/1e4)*1e4);
-// chamada na virada, antes da correção: quem está acima do limite paga 35% do excedente; rival quebrado recebe aporte do dono
+// chamada na virada, antes da correção: quem está acima do limite paga 25% do excedente; rival quebrado recebe aporte do dono
 function ecoTurn(dv){if(S.user<0){S.eco=1;S.px=1;return}
   if(S.eco)S.clubs.forEach(c=>{const v=taxOf(c,dv&&dv[c.id]);if(!v)return;c.money-=v;if(c.id===S.user){led('tax',-v);news(`🏦 Os donos do ${Lc(c)} retiraram ${fm(v)} em dividendos do caixa que sobrou.`)}});
   const D=S.clubs.filter(c=>c.div===1&&c.id!==S.user),m=D.reduce((t,c)=>t+c.money,0)/D.length/taxLim(1);
@@ -2266,7 +2270,7 @@ function ecoTurn(dv){if(S.user<0){S.eco=1;S.px=1;return}
 // salários e preços seguem o índice geral, com folga de −8% a +20% conforme o caixa médio da 1ª divisão, e andam até 4% ao ano além dele
 function ecoFix(){if(S.user<0)return;const a=!S.eco,o=S.px||1,b=a?S.tvx:o*(1+S.tvr);S.eco=1;S.px=clamp(S.tvx*(S.pxN||1),b*0.98,b*1.04);S.pxr=S.px/o-1;
   news(`💼 Salários e preços de jogadores sobem ${pct(S.pxr)} nesta temporada${S.px>b*1.01?', acima da TV, porque há muito dinheiro no mercado':''}.`);
-  if(a)news('🏦 Novas regras: craques ganham salários mais altos, e os donos retiram 35% do caixa que passar da reserva do clube no fim de cada temporada, a partir desta. Veja em Clube, Finanças.')}
+  if(a)news('🏦 Novas regras: craques ganham salários mais altos, e os donos retiram 25% do caixa que passar da reserva do clube no fim de cada temporada, a partir desta. Veja em Clube, Finanças.')}
 // total por divisão fixo: 50% igual, 30% pela colocação na temporada anterior, 20% pela tradição
 const tvAvg=dv=>TV[dv]*(S.tvx||1);
 const tvP=c=>S.tvs&&S.tvs[c.id]||[0.5,0.3,0.2];
@@ -2317,7 +2321,9 @@ function earn(k){const u=club(S.user);if(actWait(k)||S.over)return;const sh=k===
 function aiRec(c,n){c.money+=ix()*socMax(c,1)*SOC[1][1]+nmBase(c)*NMD[1][1]/n;
   const x=Math.random(),k=x<0.1?'show':x<0.16?'exc':'';if(k){const f=k==='show'?5:12;c.money+=k==='show'?showV(c):excV(c);if(k==='show'&&c.div===club(S.user).div&&Math.random()<0.25)news(`🎤 ${esc(artPick(c,S.artP||[]))} se apresenta no ${c.st}, casa do ${Lc(c)}.`);c.pl.forEach(p=>p.fit=Math.max(50,(p.fit??100)-f))}}
 // no começo da temporada, o rival com caixa sobrando faz uma obra no setor mais atrasado
-function aiInv(){const L=[];S.clubs.forEach(c=>{if(c.id===S.user)return;const ks=shuffle(Object.keys(INV)).filter(k=>invL(c,k)<5).sort((a,b)=>invL(c,a)-invL(c,b)),k=ks[0];if(!k)return;const v=invCost(c,k);if(c.money<v*4)return;
+function aiInv(){const L=[];
+  S.clubs.forEach(c=>{if(c.id===S.user)return;const r=c.money/taxLim(c.div);c.pg=r>1.2?{nut:1,voo:1,fis:1}:r>0.8?{nut:1,fis:1}:r>0.5?{nut:1}:null});
+S.clubs.forEach(c=>{if(c.id===S.user)return;const ks=shuffle(Object.keys(INV)).filter(k=>invL(c,k)<5).sort((a,b)=>invL(c,a)-invL(c,b)),k=ks[0];if(!k)return;const v=invCost(c,k);if(c.money<v*4)return;
   if(!c.inv){const o={};Object.keys(INV).forEach(x=>o[x]=invL(c,x));c.inv=o}c.money-=v;c.inv[k]++;L.push([c,k]);
   const q=Math.min(5,boxMax(c)-boxN(c));if(q>0&&c.money>boxCost(c,q)*8){c.box=boxN(c)+q;c.money-=boxCost(c,q)}});
   const d=club(S.user).div,M=L.filter(([c])=>c.div===d);if(M.length)news(`🏗️ Rivais investem: ${M.slice(0,3).map(([c,k])=>`${Lc(c)} (${INV[k][1].toLowerCase()})`).join(', ')}${M.length>3?` e mais ${M.length-3} da sua divisão`:''}.`)}
@@ -2536,7 +2542,7 @@ function rWcTab(){let h=cupTabs(),y=S.season+1;while(y%4!==2||(S.wcH||[]).some(x
 
 /* ===================== FINANÇAS ===================== */
 const LIN=[['md','Matchday'],['tv','Cota de TV'],['spon','Patrocínio'],['merch','Camisas e lojas'],['socio','Sócio-torcedor'],['nome','Nome do estádio'],['mus','Museu e tour'],['show','Shows'],['exc','Excursões'],['prize','Prêmios'],['sbonus','Bônus patroc.'],['sell','Venda de jogadores'],['ev','Eventos']],
- LOUT=[['wages','Salários'],['coach','Treinador'],['buy','Compra de jogadores'],['ren','Luvas'],['works','Obras'],['maint','Manut. estrutura'],['stad','Manut. estádio'],['open','Abrir o estádio'],['youth','Base'],['travel','Viagens'],['bicho','Bicho'],['act','Ações'],['tax','Dividendos'],['evx','Imprevistos']];
+ LOUT=[['wages','Salários'],['coach','Treinador'],['buy','Compra de jogadores'],['ren','Luvas'],['works','Obras'],['maint','Manut. estrutura'],['prog','Programas'],['stad','Manut. estádio'],['open','Abrir o estádio'],['youth','Base'],['travel','Viagens'],['bicho','Bicho'],['act','Ações'],['tax','Dividendos'],['evx','Imprevistos']];
 // a diretoria cobra o resultado do dia a dia, sem transferências, luvas e obras
 const ledOp=l=>Object.entries(l).reduce((t,[k,v])=>['buy','sell','ren','works','tax'].includes(k)?t:t+v,0);
 function ledPush(s,c){S.ledH=S.ledH||[];if(S.led&&Object.keys(S.led).length)S.ledH.unshift({s,c:c.name,l:S.led,m:c.money});S.ledH=S.ledH.slice(0,3)}
@@ -2551,6 +2557,7 @@ function estrHTML(u){const lv=l=>`<span class="nvl">${[1,2,3,4,5].map(i=>`<i cla
   return `<div class="win"><div class="tb">Estrutura do clube</div><div class="pc"><div class="row"><span class="grow">Caixa</span><span class="led" style="font-size:20px">${fm(u.money)}</span></div></div><div class="inset">${Object.entries(INV).map(([k,[i,t,d]])=>{const l=invL(u,k),y=u.iy&&u.iy[k]===S.season,v=l<5?invCost(u,k):0;
     return `<div class="iv"><div class="row"><b class="grow">${i} ${t}</b>${lv(l)}</div><div class="muted">${d(l)}</div>${l<5?`<div class="row" style="margin-top:5px"><span class="grow muted">${l?`Nível ${l+1}: ${d(l+1)}`:`Nível 1: ${d(1)}`}</span><button class="btn sm"${y||u.money<v?' disabled':''} onclick="invBuy('${k}')">${y?'próxima temp.':fm(v)}</button></div>`:'<div><b>Nível máximo</b></div>'}</div>`}).join('')}</div>
    <div class="pc muted">Uma obra por setor em cada temporada. Cada nível custa ${fm(ix()*INVM[u.div-1])} de manutenção por rodada da liga${q?` (hoje, ${fm(q*ix()*INVM[u.div-1])})`:''}.</div></div>
+   <div class="win"><div class="tb">Programas permanentes</div><div class="inset">${Object.entries(PRG).map(([k,[i,t,,d]])=>{const on=u.pg&&u.pg[k];return `<div class="iv"><div class="row"><b class="grow">${i} ${t}</b><button class="btn sm${on?' on':''}" onclick="prgSet('${k}')">${on?'Ligado':'Desligado'}<br><b>${fm(prgCost(u,k))}</b></button></div><div class="muted">${d}</div></div>`}).join('')}</div><div class="pc muted">Pagos a cada rodada da liga enquanto estiverem ligados. Os rivais com dinheiro também usam. O que você investe aqui não vira dividendo.</div></div>
    <div class="win"><div class="tb">Ações pontuais</div><div class="inset">${act('rec','🧊','Semana de recuperação','Todo o elenco ganha 12 pontos de condição física.')}${act('fan','🎉','Festa da torcida','Melhora o humor da torcida, que enche mais o estádio e compra mais camisas.')}</div>
    <div class="pc"><b>💵 Bicho por vitória</b><div class="row" style="margin-top:5px">${['Sem bicho','Normal','Gordo'].map((t,i)=>`<button class="btn sm${(S.bicho||0)===i?' on':''}" style="flex:1" onclick="setBicho(${i})">${t}${i?`<br><b>${fm(ix()*BICHO[i]*INVD[u.div-1])}</b>`:''}</button>`).join('')}</div><p class="muted" style="margin:6px 0 0">O time rende 1% a mais com o bicho normal e 2% com o gordo. Só paga se vencer.</p></div></div>`}
 function baseHTML(u){const L=baseL().slice().sort((a,b)=>b.s-a.s),l=invL(u,'base');return `<div class="win"><div class="tb">Categorias de base · ${L.length} garoto${L.length===1?'':'s'}</div><div class="inset">${L.length?L.map(p=>`<div class="iv row"><span class="pos ${p.p}">${p.p}</span><span class="grow"><b>${p.n}</b> ${FLAG[p.nat]}${p.jw?' 💎':''}<br><span class="muted">${p.a} anos · salário ${fm(wage(p))}</span></span><span class="sk">${p.s}</span><button class="btn sm" onclick="promo(${p.id})">Promover</button></div>`).join(''):'<div class="pc muted">Todos já subiram. A próxima turma chega na temporada que vem.</div>'}</div>
@@ -2706,7 +2713,7 @@ function ctAfter(ms,k){const C=S.ct;ms.forEach(m=>C.res.push({k,h:m.h,a:m.a,gh:m
 // rodadas sem o clube do treinador são resolvidas em segundo plano
 function ctSkip(){ctPrep();let e;while((e=S.cal[S.ev])&&e.t==='K'&&!ctPairs(e.k).some(p=>p.includes(S.user))){const ms=ctMs(e.k);
   for(let i=1;i<=90;i++)ms.forEach(m=>step(m,i));
-  ms.forEach(m=>{const H=club(m.h),A=club(m.a);if(e.k>=3){if(m.gh===m.ga)pens(m);m.w=m.gh>m.ga?m.h:m.gh<m.ga?m.a:m.pw}discipline(m,H,A);condUpdate(H,m.lh.concat(m.oh));condUpdate(A,m.la.concat(m.oa));H.money+=mdNet(matchday(H,A,m))});
+  ms.forEach(m=>{const H=club(m.h),A=club(m.a);if(e.k>=3){if(m.gh===m.ga)pens(m);m.w=m.gh>m.ga?m.h:m.gh<m.ga?m.a:m.pw}discipline(m,H,A);condUpdate(H,m.lh.concat(m.oh));condUpdate(A,m.la.concat(m.oa),false,1);H.money+=mdNet(matchday(H,A,m))});
   ctAfter(ms,e.k);S.ev++}}
 function ctTab(i,t,live){t=t||S.ct.t;return `<table class="t"><tr><th>#</th><th class="l">Grupo ${'ABCD'[i]}</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Gols</th><th>Pts</th></tr>${ctOrd(i,t).map((id,n)=>{const x=t[id],c=club(id);return `<tr class="${id===S.user?'me':''}${n<2?' up':''}"><td>${n+1}</td><td class="l">${live?'':FLAG[c.cty]+' '}${chip(c,1)}</td><td>${x.J}</td><td>${x.V}</td><td>${x.E}</td><td>${x.D}</td><td>${x.GP}-${x.GC}</td><td><b>${x.V*3+x.E}</b></td></tr>`}).join('')}</table>`}
 function ctLive(){const L=LIVE;if(L.e.t!=='K'||L.e.k>2)return'';let t=S.ct.t;if(!L.done){t={};for(const id in S.ct.t)t[id]={...S.ct.t[id]};L.ms.forEach(m=>ctAdd(t,m.h,m.a,m.gh,m.ga))}
@@ -2877,7 +2884,7 @@ function rStart(){$('#nav').style.display='none';$('#top').innerHTML=`<div class
     <p><b>Super Mundial.</b> De 4 em 4 anos, 16 clubes jogam depois da última rodada da temporada, em 4 grupos, quartas, semifinal e final. Têm vaga os campeões e vices da 1ª divisão e da Copa nas 4 temporadas anteriores, o atual campeão mundial e, para completar, os melhores do ranking. A corrida pelas vagas aparece em Copa, Mundial. Se o seu clube não participa, os jogos acontecem em segundo plano.</p>
     <p><b>Partidas.</b> Todos os jogos da rodada correm ao mesmo tempo, minuto a minuto. No intervalo você pode fazer até 3 trocas, e tocar num time mostra o plantel dele. O resultado depende da força dos titulares, do esquema tático, do mando de campo e de uma boa dose de sorte.</p>
     <p><b>Pênaltis.</b> Quando o seu time tem um pênalti, o jogo para e você escolhe o batedor. Contam a força, a posição e o goleiro. Na Copa, empate leva à disputa, com um batedor por vez. Com ⏭ Fim, os pênaltis do tempo normal são automáticos.</p>
-    <p><b>Clube.</b> Em Finanças, você compara a temporada atual com as 3 anteriores. Em Receitas, cuida do sócio-torcedor, vende o nome do estádio e fecha shows (com artistas da época) e excursões; em Estádio, define o ingresso, constrói camarotes e vê a renda de cada jogo em casa, com bares, estacionamento e o custo de abrir o estádio; a cota de TV é corrigida todo ano, assim como patrocínio, obras, salários e preços de jogadores. Craque ganha bem mais que titular comum. No fim da temporada, os donos retiram 35% do que passar da reserva do clube. Os rivais têm as mesmas fontes, com os mesmos custos, e também investem em estrutura. Em Estrutura, investe em treino, departamento médico, base e marketing, paga recuperação física, festa para a torcida e bicho por vitória. Em Base, promove os garotos de cada temporada.</p>
+    <p><b>Clube.</b> Em Finanças, você compara a temporada atual com as 3 anteriores. Em Receitas, cuida do sócio-torcedor, vende o nome do estádio e fecha shows (com artistas da época) e excursões; em Estádio, define o ingresso, constrói camarotes e vê a renda de cada jogo em casa, com bares, estacionamento e o custo de abrir o estádio; a cota de TV é corrigida todo ano, assim como patrocínio, obras, salários e preços de jogadores. Craque ganha bem mais que titular comum. No fim da temporada, os donos retiram 25% do que passar da reserva do clube. Os rivais têm as mesmas fontes, com os mesmos custos, e também investem em estrutura. Em Estrutura, investe em treino, departamento médico, base e marketing, mantém programas permanentes de nutrição, voos e fisioterapia, paga recuperação física, festa para a torcida e bicho por vitória. Em Base, promove os garotos de cada temporada.</p>
     <p><b>Copa do Mundo.</b> De 4 em 4 anos (2002, 2006, 2010...), depois do fim da temporada, você pode dirigir uma das 32 seleções. Escolha o país, convoque 23 jogadores e jogue os 7 jogos até a final. Ninguém volta machucado ou cansado para o clube.</p>
     <p><b>Clima e clássicos.</b> Chuva, temporal e neve afastam público. Temporal e neve também diminuem os gols, e o calorão cansa mais. Clássico enche o estádio e pesa em dobro no humor da torcida.</p>
     <p><b>Troféus e currículo.</b> Ficam na aba Histórico, com as conquistas e as capas de jornal da sua carreira. O jornal ganha edição especial nos grandes momentos, bons e ruins: clássicos, viradas, goleadas, finais, zebras, liderança, título ou acesso antecipado, crises, atuações de gala, reforços de peso e Bola de Ouro.</p>

@@ -161,7 +161,7 @@ details.rules p{margin:0 0 8px;font-size:13px}
 .stad .moon{position:absolute;right:52px;top:8px;width:18px;height:18px;border-radius:50%;box-shadow:inset 6px -3px 0 0 #f4f1d0}
 .stad .cl{position:absolute;top:8px;width:74px;height:16px;border-radius:9px;background:#fff;opacity:.8;box-shadow:22px -7px 0 -1px #fff}
 .stad.k-chuva .cl,.stad.k-temporal .cl{background:#39434f;box-shadow:22px -7px 0 -1px #39434f}
-.stad .tw{position:absolute;bottom:44px;width:4px;height:150px;background:#222}
+.stad .tw{position:absolute;bottom:44px;width:4px;height:calc(100% - 56px);background:#222}
 .stad .tw::before{content:'';position:absolute;left:-11px;top:-4px;width:26px;height:15px;background:radial-gradient(circle at 4px 4px,#eee 2.4px,transparent 3px) 0 0/8.6px 7.5px,#333}
 .stad.nt .tw::before{background:radial-gradient(circle at 4px 4px,#fffbe0 2.8px,#d9d39a 3.4px) 0 0/8.6px 7.5px;box-shadow:0 0 22px 12px #fffbd055}
 .stad .crowd{position:absolute;left:0;right:0;bottom:16px;height:44px;border-top:3px solid #555}
@@ -183,6 +183,13 @@ details.rules p{margin:0 0 8px;font-size:13px}
 .lboard .gl{font-size:68px;line-height:56px;color:#ff3b1f}
 .lboard .clock{font-size:36px;line-height:32px;border:0;min-width:74px;padding:0 4px;background:none}
 .lboard .cd{font-size:10px;color:#8d8d8d;font-family:Tahoma,Verdana,sans-serif;white-space:nowrap}
+.lboard .sc2{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:36px;margin-top:3px;font-family:VT323,ui-monospace,monospace;font-size:19px;line-height:18px;color:#ffb300}
+.lboard .sc2>div{min-width:0}
+.lboard .sc2>div:first-child{text-align:right}
+.lboard .sc2 b{color:#ff6a4d;font-weight:normal;white-space:nowrap}
+.lboard .sc2 .o{color:#b9b9b9;font-size:16px;line-height:17px}
+.lboard .sc2 .o i,.lboard .sc2 .g i{font-style:normal;font-size:11px}
+.lboard .sc2 .t{cursor:pointer}
 .lboard .tk{font-family:VT323,ui-monospace,monospace;font-size:18px;line-height:20px;height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;border-top:1px solid #333;margin-top:2px;padding-top:1px;color:#ffd400}
 .lboard .gol{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-family:VT323,ui-monospace,monospace;font-size:64px;line-height:1;letter-spacing:3px;z-index:3;white-space:nowrap}
 .lboard.g .gol{display:flex;animation:blink .7s linear infinite}
@@ -1710,7 +1717,7 @@ function rowHTML(m){const H=club(m.h),A=club(m.a),me=m.h===S.user||m.a===S.user;
 function renderLiveFrame(){const e=LIVE.e,u=club(S.user);
   const title=e.t==='L'?`${season()} · Jornada ${e.r+1} de ${S.nr}`:e.t==='W'?`🌐 Copa do Mundo ${S.wc.y} · ${wcName(e.k)}`:e.t==='K'?`🌍 ${ctNm()} ${season()} · ${ctName(e.k)}`:`${season()} · Copa · ${cupName(e.cr)}`;
   const tabs=e.t==='L'?`<div class="dtabs">${[1,2,3,4].map(d=>`<button class="btn sm" id="dt${d}" onclick="setView(${d})">Divisão ${d}${d===u.div?' ★':''}</button>`).join('')}</div>`:'';
-  $('#main').innerHTML=`<div class="win"><div class="tb${e.t==='K'?' ct':''}">${title}</div>${LIVE.um?stadHTML(LIVE.um)+condHTML(LIVE.um.wx,LIVE.um.cla,LIVE.um.ct):''}<div class="pc"><div class="lhead">${LIVE.um?'':'<div class="clock" id="clock">0’</div>'}<div class="row grow" id="ctrl"></div></div>${tabs}</div></div><div id="pin"></div><div class="win" id="ll"></div>`;
+  $('#main').innerHTML=`<div class="win"><div class="tb${e.t==='K'?' ct':''}">${title}</div>${LIVE.um?stadHTML(LIVE.um)+condHTML(LIVE.um.wx,LIVE.um.cla,LIVE.um.ct)+(LIVE.um.att!=null?`<div class="pub" style="text-align:center;padding:4px 8px 0">🏟️ ${LIVE.um.st||club(LIVE.um.h).st} · público: <b>${fN(LIVE.um.att)}</b></div>`:''):''}<div class="pc"><div class="lhead">${LIVE.um?'':'<div class="clock" id="clock">0’</div>'}<div class="row grow" id="ctrl"></div></div>${tabs}</div></div><div class="win" id="ll"></div>`;
   renderLive()}
 function renderLive(){const L=LIVE;if(!L||!$('#clock'))return;
   const ck=$('#clock');ck.textContent=L.done?'FIM':L.so?'PÊN':L.ht?'INT':L.min+'’';ck.className='clock'+(L.um?' dots':'')+(L.ht||L.done?' ht':'');boardUpd();
@@ -1720,11 +1727,9 @@ function renderLive(){const L=LIVE;if(!L||!$('#clock'))return;
     if(L.um&&L.paused)ctrl+=`<button class="btn" onclick="openSubs()">🔁 Trocas (${3-L.subs})</button>`}
   $('#ctrl').innerHTML=ctrl;
   if(L.e.t==='L')for(let d=1;d<=4;d++){const b=$('#dt'+d);if(b)b.classList.toggle('on',d===L.view)}
-  const isMe=m=>m.h===S.user||m.a===S.user;
-  const vis=(L.e.t==='L'?L.ms.filter(m=>m.d===L.view):L.ms.slice()).sort((a,b)=>isMe(b)-isMe(a));
-  $('#pin').innerHTML=L.um&&!vis.includes(L.um)?`<div class="win pin"><div class="tb">Sua partida</div>${rowHTML(L.um)}</div>`:'';
-  let head='';if(L.e.t==='C'){const n=S.cup.byes.length;head=`<div class="tb">${vis.length} jogos${n?` · ${n} clubes isentos`:''}</div>`}else head=`<div class="tb${L.e.t==='K'?' ct':''}">${L.e.t==='W'?wcName(L.e.k):L.e.t==='K'?ctName(L.e.k):'Divisão '+L.view}</div>`;
-  $('#ll').innerHTML=head+vis.map(rowHTML).join('')+ctLive()}
+  const vis=(L.e.t==='L'?L.ms.filter(m=>m.d===L.view):L.ms.slice()).filter(m=>m!==L.um);
+  let head='';if(L.e.t==='C'){const n=S.cup.byes.length;head=`<div class="tb">${L.um?'Outros jogos':vis.length+' jogos'}${n?` · ${n} clubes isentos`:''}</div>`}else head=`<div class="tb${L.e.t==='K'?' ct':''}">${L.e.t==='W'?wcName(L.e.k):L.e.t==='K'?ctName(L.e.k):'Divisão '+L.view}</div>`;
+  const cl=ctLive();$('#ll').style.display=vis.length||cl?'':'none';$('#ll').innerHTML=head+vis.map(rowHTML).join('')+cl}
 function openSubs(){const m=LIVE.um,s=m.h===S.user?'h':'a',ids=m['l'+s],map=m['m'+s],off=m['o'+s];
   const c=club(S.user),bench=c.pl.filter(p=>!ids.includes(p.id)&&!off.includes(p.id)&&avail(p)).sort((a,b)=>'GDMA'.indexOf(a.p)-'GDMA'.indexOf(b.p)||b.s-a.s);
   const line=(p,act)=>`<div class="pl mk${UI.selOut===p.id?' sel':''}" onclick="${act}(${p.id})"><div class="n">${p.n}</div><div class="pos ${p.p}">${p.p}</div><div class="r">${p.a}</div><div class="sk">${p.s}</div><div class="r muted">${p.g} gols</div></div>`;
@@ -2110,8 +2115,12 @@ function stadHTML(m){const H=club(m.h),A=club(m.a),w=m.wx,dot=(c,x,y,s)=>`radial
   return `<div class="stad k-${w.k}${w.nt?' nt':''}${w.fin?' fin':''}${m.ct?' ct':''}">${w.nt?(w.k==='limpo'?'<div class="moon"></div>':''):(w.k==='limpo'||w.k==='calor'?'<div class="sun"></div>':'')}${w.k!=='limpo'&&w.k!=='calor'?'<div class="cl" style="left:12%"></div><div class="cl" style="left:58%;top:12px"></div>':''}
   <div class="tw" style="left:14px"></div><div class="tw" style="right:14px"></div>
   <div class="crowd" style="${cr(H.c1,H.c2)}"></div><div class="crowd" style="left:${m.cla||w.fin?50:76}%;${cr(A.c1,A.c2)}"></div><div class="grass"></div><div class="fall"></div>${w.fin?'<div class="fall2"></div>':''}
-  <div class="lboard" id="lb"><div class="lt"><div><div class="nm dots">${H.sh}</div><div class="gl dots" id="lbh">0</div></div><div><div class="clock dots" id="clock">0’</div><div class="cd" id="lbp">1º TEMPO</div></div><div><div class="nm dots">${A.sh}</div><div class="gl dots" id="lba">0</div></div></div><div class="tk" id="lbt"></div><div class="gol" id="lbg"></div></div></div>`}
-function boardUpd(){const L=LIVE,m=L&&L.um;if(!m||!$('#lb'))return;$('#lbh').textContent=m.gh;$('#lba').textContent=m.ga;
+  <div class="lboard" id="lb"><div class="lt"><div onclick="showTeam(${m.h})" style="cursor:pointer"><div class="nm dots">${H.sh}</div><div class="gl dots" id="lbh">0</div></div><div><div class="clock dots" id="clock">0’</div><div class="cd" id="lbp">1º TEMPO</div></div><div onclick="showTeam(${m.a})" style="cursor:pointer"><div class="nm dots">${A.sh}</div><div class="gl dots" id="lba">0</div></div></div><div class="sc2"><div id="lsh"></div><div id="lsa"></div></div><div class="tk" id="lbt"></div><div class="gol" id="lbg"></div></div></div>`}
+// autores dos gols no telão: um nome por linha, com todos os minutos; o estádio cresce junto
+function scorHTML(m,s){const L=[];m.ev.forEach(e=>{if(e.t!=='g'||e.s!==s)return;const pk=/ \(P\)$/.test(e.x),n=e.x.replace(/ \(P\)$/,''),t=e.m+'’'+(pk?' (P)':''),o=L.find(x=>x.i===e.i);if(o)o.t.push(t);else L.push({i:e.i,n,t:[t]})});
+  return L.map(o=>`<div class="t" onclick="pinfo(${o.i})">${o.n} ${o.t.map(t=>`<b>${t}</b>`).join(' ')}</div>`).join('')+m.ev.filter(e=>e.t!=='g'&&e.s===s).map(e=>`<div class="o${e.i!=null?' t':''}"${e.i!=null?` onclick="pinfo(${e.i})"`:''}><i>${ICON[e.t]}</i> ${e.m}’ ${e.x}</div>`).join('')}
+function boardFit(){const b=$('#lb'),t=b&&b.closest('.stad');if(t)t.style.height=b.offsetTop+b.offsetHeight+58+'px'}
+function boardUpd(){const L=LIVE,m=L&&L.um;if(!m||!$('#lb'))return;$('#lbh').textContent=m.gh;$('#lba').textContent=m.ga;$('#lsh').innerHTML=scorHTML(m,'h');$('#lsa').innerHTML=scorHTML(m,'a');boardFit();
   $('#lbp').textContent=L.so?'PÊNALTIS':L.done?(m.pen?'PÊN. '+m.pen:'FIM DE JOGO'):L.ht?'INTERVALO':L.min<=45?'1º TEMPO':'2º TEMPO';
   const my=m.ev[m.ev.length-1];let ot=null;L.ms.forEach(x=>{if(x!==m&&x.d===m.d&&x.lg!=null&&L.min-x.lg<=6&&(!ot||x.lg>ot.lg))ot=x});
   $('#lbt').textContent=my&&(!ot||L.min-my.m<=5)?`${ICON[my.t]} ${my.m}’ ${my.x} (${club(my.s==='h'?m.h:m.a).sh})`:ot?`NA RODADA: ${club(ot.h).sh} ${ot.gh} x ${ot.ga} ${club(ot.a).sh}`:'🏟️ '+(m.st||club(m.h).st);

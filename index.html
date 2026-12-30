@@ -262,6 +262,12 @@ main.lv.ct{background:radial-gradient(circle,#ffffffb0 1px,transparent 1.6px) 0 
 main.lv.ct.fin{background:radial-gradient(circle,#ffd400 1.2px,transparent 1.8px) 0 0/47px 53px,radial-gradient(circle,#fff 1px,transparent 1.6px) 22px 31px/61px 71px,linear-gradient(#02051c,#0c1f66)}
 .tag.ct{background:#14308f;color:#fff}
 .tb.ct{background:linear-gradient(90deg,#050b3a,#2340b0)}
+.tb.cp{background:linear-gradient(90deg,#5a0713,#b3202f);color:#ffe27a}
+main.lv.cp{background:repeating-linear-gradient(135deg,#7a0f1d 0 22px,#8f1626 22px 44px)}
+main.lv.cp.fin{background:repeating-linear-gradient(135deg,#7a0f1d 0 18px,#c9971a 18px 24px,#5a0713 24px 42px)}
+.cpb{display:flex;align-items:center;justify-content:center;gap:10px;padding:7px 8px;color:#ffe27a;background:linear-gradient(#a81c2d,#5a0713);border-top:3px solid #e8b923;border-bottom:3px solid #e8b923;text-align:center;line-height:1.1}
+.cpb .i{font-size:30px}.cpb b{display:block;font-size:24px;letter-spacing:3px;color:#fff}.cpb span span{font-size:14px;font-weight:bold}
+.cpb.ct{background:linear-gradient(#2340b0,#050b3a);border-color:#8fb4ff;color:#cfe0ff}.cpb.ct b{font-size:19px;letter-spacing:1px}
 .ctb{background:radial-gradient(circle,#ffffff90 1px,transparent 1.5px) 0 0/41px 37px,linear-gradient(#050b3a,#14308f);color:#fff;padding:12px 8px}
 .brk{display:grid;grid-template-columns:1fr 18px 1fr;align-items:center}
 .brk .bx{background:#0008;border:2px solid #8fa8e8;padding:5px;margin:6px 0}
@@ -1597,10 +1603,15 @@ function discipline(m,H,A){[[H,'h'],[A,'a']].forEach(([C,s])=>{C.pl.forEach(p=>{
 function autoReplace(c,quiet){const out=c.lu.map(id=>c.pl.find(x=>x.id===id)).filter(p=>p&&!avail(p)).map(p=>`${Lp(p)} (${p.sus>0?'suspenso':'lesionado'})`);
   autoLineup(c);
   if(out.length&&!quiet)news('🔄 Desfalque: '+out.join(', ')+'. As vagas foram cobertas com os melhores disponíveis.');return out}
+// quem já marcou 3 ou mais tira o pé, e jogo com 5 gols ou mais esfria
+const GOLB=0.0128;
+// 1 em cada 100 jogos é aberto: sai mais gol e ninguém tira o pé
+const golK=(g,t,m)=>m.mad?2.2:(g<3?1:[.6,.4,.25][Math.min(2,g-3)])*(t<4?1:t<5?.8:.5);
 function step(m,min){
+  if(m.mad==null)m.mad=Math.random()<.01?1:0;
   const rH=clamp(m.rh.att/m.ra.def,0.6,1.6),rA=clamp(m.ra.att/m.rh.def,0.6,1.6),lead=m.gh-m.ga;
   const fH=lead>=2?0.7*Math.pow(0.6,lead-2):1,fA=-lead>=2?0.7*Math.pow(0.6,-lead-2):1;
-  const wg=m.wx.k==='temporal'||m.wx.k==='neve'?0.85:0.92,pH=0.0138*Math.pow(rH,2.2)*(m.nh||1.12)*fH*wg, pA=0.0138*Math.pow(rA,2.2)*(m.na||0.95)*fA*wg;
+  const wg=m.wx.k==='temporal'||m.wx.k==='neve'?0.85:0.92,pH=GOLB*Math.pow(rH,2.2)*(m.nh||1.12)*fH*wg*golK(m.gh,m.gh+m.ga,m), pA=GOLB*Math.pow(rA,2.2)*(m.na||0.95)*fA*wg*golK(m.ga,m.gh+m.ga,m);
   if(Math.random()<pH)goal(m,'h',min);if(Math.random()<pA)goal(m,'a',min);
   [['h',rH],['a',rA]].forEach(([s,q])=>{if(Math.random()<0.0015*q){if(LIVE&&LIVE.um===m&&!LIVE.skip)(LIVE.pq=LIVE.pq||[]).push(s);else penAuto(m,s,min)}});
   if(Math.random()<0.00035)red(m,'h',min);if(Math.random()<0.00035)red(m,'a',min);
@@ -1747,10 +1758,12 @@ function rowHTML(m){const H=club(m.h),A=club(m.a),me=m.h===S.user||m.a===S.user;
   const fl=LIVE&&!LIVE.done&&m.lg!=null&&LIVE.min-m.lg<=2;
   const evs=s=>m.ev.filter(e=>e.s===s).map(e=>`<div>${ICON[e.t]} ${e.m}’ ${e.i!=null?`<span class="lnk" onclick="event.stopPropagation();pinfo(${e.i})">${e.x}</span>`:e.x}</div>`).join('');
   return `<div class="mrow${me?' me':''}"><div class="ml"><div class="hc" onclick="showTeam(${m.h})" style="cursor:pointer">${chip(H)}</div><div class="sc${fl&&m.lgs==='h'?' fl':''}">${m.gh}</div><div class="sc${fl&&m.lgs==='a'?' fl':''}">${m.ga}</div><div onclick="showTeam(${m.a})" style="cursor:pointer">${chip(A)}</div></div>${m.pen?`<div class="pen">Pênaltis ${m.pen}</div>`:''}<div class="evs"><div class="evh">${evs('h')}</div><div>${evs('a')}</div></div>${m.att!=null?`<div class="pub">🏟️ ${m.st||H.st} · público: <b>${fN(m.att)}</b></div>`:''}</div>`}
+// faixa grande que separa copa, mundial e seleções do campeonato
+const cpBan=e=>!e||e.t==='L'?'':e.t==='C'?`<div class="cpb"><span class="i">🏆</span><span><b>COPA</b><span>${cupName(e.cr)}</span></span><span class="i">🏆</span></div>`:`<div class="cpb ct"><span class="i">🌍</span><span><b>${(e.t==='W'?wN():ctNm()).toUpperCase()}</b><span>${e.t==='W'?wcName(e.k):ctName(e.k)}</span></span><span class="i">🌍</span></div>`,tbC=e=>e.t==='K'||e.t==='W'?' ct':e.t==='C'?' cp':'';
 function renderLiveFrame(){const e=LIVE.e,u=club(S.user);
   const title=e.t==='L'?`${season()} · Jornada ${e.r+1} de ${S.nr}`:e.t==='W'?`${wN()} ${S.wc.y} · ${wcName(e.k)}`:e.t==='K'?`🌍 ${ctNm()} ${season()} · ${ctName(e.k)}`:`${season()} · Copa · ${cupName(e.cr)}`;
   const tabs=e.t==='L'?`<div class="dtabs">${[1,2,3,4].map(d=>`<button class="btn sm" id="dt${d}" onclick="setView(${d})">Divisão ${d}${d===u.div?' ★':''}</button>`).join('')}</div>`:'';
-  $('#main').innerHTML=`<div class="win"><div class="tb${e.t==='K'?' ct':''}">${title}</div>${LIVE.um?stadHTML(LIVE.um)+condHTML(LIVE.um.wx,LIVE.um.cla,LIVE.um.ct)+(LIVE.um.att!=null?`<div class="pub" style="text-align:center;padding:4px 8px 0">🏟️ ${LIVE.um.st||club(LIVE.um.h).st} · público: <b>${fN(LIVE.um.att)}</b></div>`:''):''}<div class="pc"><div class="lhead">${LIVE.um?'':'<div class="clock" id="clock">0’</div>'}<div class="row grow" id="ctrl"></div></div>${tabs}</div></div><div class="win" id="ll"></div>`;
+  $('#main').innerHTML=`<div class="win"><div class="tb${tbC(e)}">${title}</div>${cpBan(e)}${LIVE.um?stadHTML(LIVE.um)+condHTML(LIVE.um.wx,LIVE.um.cla,LIVE.um.ct)+(LIVE.um.att!=null?`<div class="pub" style="text-align:center;padding:4px 8px 0">🏟️ ${LIVE.um.st||club(LIVE.um.h).st} · público: <b>${fN(LIVE.um.att)}</b></div>`:''):''}<div class="pc"><div class="lhead">${LIVE.um?'':'<div class="clock" id="clock">0’</div>'}<div class="row grow" id="ctrl"></div></div>${tabs}</div></div><div class="win" id="ll"></div>`;
   renderLive()}
 function renderLive(){const L=LIVE;if(!L||!$('#clock'))return;
   const ck=$('#clock');ck.textContent=L.done?'FIM':L.so?'PÊN':L.ht?'INT':L.min+'’';ck.className='clock'+(L.um?' dots':'')+(L.ht||L.done?' ht':'');boardUpd();
@@ -1761,7 +1774,7 @@ function renderLive(){const L=LIVE;if(!L||!$('#clock'))return;
   $('#ctrl').innerHTML=ctrl;
   if(L.e.t==='L')for(let d=1;d<=4;d++){const b=$('#dt'+d);if(b)b.classList.toggle('on',d===L.view)}
   const vis=(L.e.t==='L'?L.ms.filter(m=>m.d===L.view):L.ms.slice()).filter(m=>m!==L.um);
-  let head='';if(L.e.t==='C'){const n=S.cup.byes.length;head=`<div class="tb">${L.um?'Outros jogos':vis.length+' jogos'}${n?` · ${n} clubes isentos`:''}</div>`}else head=`<div class="tb${L.e.t==='K'?' ct':''}">${L.e.t==='W'?wcName(L.e.k):L.e.t==='K'?ctName(L.e.k):'Divisão '+L.view}</div>`;
+  let head='';if(L.e.t==='C'){const n=S.cup.byes.length;head=`<div class="tb cp">${L.um?'Outros jogos da Copa':vis.length+' jogos'}${n?` · ${n} clubes isentos`:''}</div>`}else head=`<div class="tb${L.e.t==='K'?' ct':''}">${L.e.t==='W'?wcName(L.e.k):L.e.t==='K'?ctName(L.e.k):'Divisão '+L.view}</div>`;
   const cl=ctLive();$('#ll').style.display=vis.length||cl?'':'none';$('#ll').innerHTML=head+vis.map(rowHTML).join('')+cl}
 function openSubs(){const m=LIVE.um,s=m.h===S.user?'h':'a',ids=m['l'+s],map=m['m'+s],off=m['o'+s];
   const c=club(S.user),bench=c.pl.filter(p=>!ids.includes(p.id)&&!off.includes(p.id)&&avail(p)).sort((a,b)=>'GDMA'.indexOf(a.p)-'GDMA'.indexOf(b.p)||b.s-a.s);
@@ -3095,7 +3108,7 @@ function rLoans(){const u=club(S.user),B=borrowed(u),L=lentBy(u.id),row=(p,c,f)=
 
 /* ===================== TELAS ===================== */
 function render(){if(!S){WCX=null;rStart();return}if(UI.wc&&S.wc&&!LIVE)return rWC();if(!LIVE||LIVE.done)autoLineup(club(S.user));rTop();
-  {const w=LIVE&&LIVE.um&&LIVE.um.wx;$('#main').className=w?`lv k-${w.k}${w.nt?' nt':''}${w.fin?' fin':''}${LIVE.um.ct?' ct':''}`:''}
+  {const w=LIVE&&LIVE.um&&LIVE.um.wx;$('#main').className=w?`lv k-${w.k}${w.nt?' nt':''}${w.fin?' fin':''}${LIVE.um.ct?' ct':''}${LIVE.e.t==='C'?' cp':''}`:LIVE&&LIVE.e.t==='C'?'lv cp':''}
   if(LIVE){$('#nav').style.display='none';if(!$('#clock'))renderLiveFrame();return}
   $('#nav').style.display='';rNav();({home:rHome,squad:rSquad,table:rTabs,cup:rCup,coach:rCoach,hist:()=>{UI.tab='coach';UI.co=UI.hv==='room'?'room':UI.hv==='cv'?'cv':'pf';rNav();rCoach()},market:rMarket,club:rClub})[UI.tab]()}
 function crest(c,sz){const fs=c.sh.length>2?12:15;
@@ -3339,14 +3352,16 @@ const tdFix=()=>Object.keys(tdS().st).reduce((t,k)=>t+(S.td.st[k]?pr(STF[k][2]):
 function tdRound(n){if(!S.td)return;const cu=S.td.cu;if(cu&&--cu.r<=0){S.td.cs[cu.k]=season();S.td.cu=null;news(`🎓 ${esc(S.coach||'O treinador')} concluiu o curso: ${CRS[cu.k][1]}.`);if(Object.keys(CRS).every(k=>S.td.cs[k]))award('estudioso')}S.pat-=tdFix()/n;if(S.pat<0&&Object.values(S.td.st).some(Boolean)){S.td.st={};news('✂️ Sem dinheiro na conta, você dispensou a sua comissão particular.')}S.pat=Math.max(0,S.pat)}
 function tdDiv(c,v){const a=S.td&&S.td.ac[c.name];if(!a||!v)return;const x=Math.round(v*a.q/100/1e4)*1e4;if(!x)return;S.pat+=x;S.td.dv=(S.td.dv||0)+x;news(`💵 Suas ações ${dC(c)} renderam ${fm(x)} em dividendos.`)}
 // virada do ano: investimentos, negocios e direitos autorais
-function tdYear(){if(!S.td)return;{const T=S.td,I=T.iv=T.iv||{},L=[],fi=tdCur('fin');T.rl={};if(I.rf){const r=(S.tvr||.02)+.025+(fi?.01:0);T.rl.rf=r;I.rf*=1+r;L.push(`renda fixa +${pct(r)}`)}if(I.fu){const r=R(fi?-.12:-.16,.26);T.rl.fu=r;I.fu*=1+r;L.push(`fundo de ações ${r<0?'−':'+'}${pct(Math.abs(r))}`)}
+function tdYear(){if(!S.td)return;{const T=S.td,I=T.iv=T.iv||{},L=[],fi=tdCur('fin');T.rl={};ivP('rf');ivP('fu');if(I.rf){const r=(S.tvr||.02)+.025+(fi?.01:0);T.rl.rf=r;I.rf*=1+r;L.push(`renda fixa +${pct(r)}`)}if(I.fu){const r=R(fi?-.12:-.16,.26);T.rl.fu=r;I.fu*=1+r;L.push(`fundo de ações ${r<0?'−':'+'}${pct(Math.abs(r))}`)}
   let g=0;for(const k in T.ng||{}){const r=R(NEG[k][4],NEG[k][5]),v=Math.round(pr(NEG[k][2])*r/1e4)*1e4;T.rl[k]=v;g+=v}if(Object.keys(T.ng||{}).length)L.push(`negócios ${g<0?'−':'+'}${fm(Math.abs(g))}`);
   if(T.on&&T.on.liv){const v=Math.round(pr(35e4)*repPk()/100/1e4)*1e4;T.rl.liv=v;g+=v;L.push(`livro +${fm(v)}`)}S.pat=Math.max(0,(S.pat||0)+g);if(L.length)news(`💼 O seu ano nos investimentos: ${L.join(', ')}.`)}
   for(const n in S.td.ac)if(!byNm(n)){const a=S.td.ac[n],v=Math.round(a.p*.5);S.pat+=v;delete S.td.ac[n];news(`📉 O ${esc(n)} saiu do jogo, e suas ações foram vendidas por ${fm(v)}.`)}}
 function tdGo(t){save();const y=$('#main').scrollTop;rCoach();$('#main').scrollTop=y;t&&toast(t)}
 function tdSt(k){const T=tdS();if(!T.st[k]&&S.pat<pr(STF[k][2])/4)return toast('Falta dinheiro na sua conta');T.st[k]=T.st[k]?0:1;tdGo(T.st[k]?`${STF[k][1]} contratado`:'Contrato encerrado')}
 function tdCs(k){const T=tdS(),x=CRS[k],v=pr(x[2]);if(T.cu)return toast('Termine primeiro o curso atual');if((x[5]||[]).some(q=>!T.cs[q]))return toast('Falta concluir os cursos exigidos');if(S.pat<v)return toast('Falta dinheiro na sua conta');S.pat-=v;T.cu={k,r:x[4]};news(`📚 ${esc(S.coach||'O treinador')} volta a estudar: ${x[1]}.`);tdGo('Matrícula feita')}
-function tdIv(k,q){const T=tdS(),I=T.iv=T.iv||{};if(q>0){const v=Math.floor((S.pat||0)*q/1e4)*1e4;if(v<=0)return toast('Falta dinheiro na sua conta');S.pat-=v;I[k]=(I[k]||0)+v;tdGo(`${fm(v)} investidos`)}else{const v=(I[k]||0)*-q;S.pat+=v;I[k]-=v;if(I[k]<1e4)delete I[k];tdGo('Dinheiro de volta na conta')}}
+// I.p guarda quanto foi aplicado; saldo antigo, sem registro, conta a partir do valor atual
+const ivP=k=>{const T=tdS(),I=T.iv=T.iv||{},P=I.p=I.p||{};if(!I[k])delete P[k];else if(P[k]==null)P[k]=I[k];return P[k]||0};
+function tdIv(k,q){const T=tdS(),I=T.iv=T.iv||{};const p0=ivP(k);if(q>0){const v=Math.floor((S.pat||0)*q/1e4)*1e4;if(v<=0)return toast('Falta dinheiro na sua conta');S.pat-=v;I[k]=(I[k]||0)+v;I.p[k]=p0+v;tdGo(`${fm(v)} investidos`)}else{const v=(I[k]||0)*-q;S.pat+=v;I[k]-=v;I.p[k]=p0*(1+q);if(I[k]<1e4){delete I[k];delete I.p[k]}tdGo('Dinheiro de volta na conta')}}
 function tdNg(k){const T=tdS(),v=pr(NEG[k][2]);T.ng=T.ng||{};if(T.ng[k]){S.pat+=Math.round(v*.9);delete T.ng[k];return tdGo('Negócio vendido')}if(S.pat<v)return toast('Falta dinheiro na sua conta');S.pat-=v;T.ng[k]=1;news(`🏪 ${esc(S.coach||'O treinador')} abre um negócio: ${NEG[k][1].toLowerCase()}.`);tdGo('Negócio aberto')}
 // coisas de uma vez na vida (T.on) ou uma vez por temporada (T.an); os campos antigos camp e inst continuam valendo
 const tdFeito=(k,x)=>{const T=tdS();return x[4]?!!((T.on||{})[k]||k==='inst'&&T.inst):(T.an||{})[k]===season()||k==='camp'&&T.camp===season()};
@@ -3361,7 +3376,7 @@ function acBuy(id){const c=club(id),a=tdS().ac[c.name];modal(`Ações do ${c.nam
 function rDin(){carInit();const T=tdS(),u=club(S.user),mx=pr([30e6,12e6,5e6,2e6][u.div-1]),us=(T.ap||{})[season()]||0,it=(i,t,d,b)=>`<div class="iv"><div class="row"><b class="grow">${i} ${t}</b>${b}</div><div class="muted">${d}</div></div>`,bt=(f,l,on)=>`<button class="btn sm${on?' on':''}" onclick="${f}">${l}</button>`;
   const ds=(L)=>L.map(([k,x])=>{const f=tdFeito(k,x),no=x[5]&&repPk()<x[5];return it(x[0],x[1],x[3]+(x[4]||f?'':' Uma vez por temporada.'),f?'<b>✅ Feito</b>':bt(`tdDo('${k}')`,`${no?'🔒':'Fazer'}<br><b>${fm(pr(x[2]))}</b>`))}).join(''),I=T.iv||{},rl=T.rl||{},rt=r=>r==null?'':` Último ano: ${r<0?'−':'+'}${pct(Math.abs(r))}.`;
   const sec=UI.dn||'com',win=(t,b,p)=>`<div class="win"><div class="tb">${t}</div>${b}${p?`<div class="pc muted">${p}</div>`:''}</div>`;
-  const iv=(k,i,t,d)=>`<div class="iv"><div class="row"><b class="grow">${i} ${t}</b><b>${fm(I[k]||0)}</b></div><div class="muted">${d}${rt(rl[k])}</div><div class="row" style="margin-top:6px">${bt(`tdIv('${k}',.1)`,'Pôr 10%')}${bt(`tdIv('${k}',.25)`,'25%')}${bt(`tdIv('${k}',.5)`,'50%')}<span class="grow"></span>${I[k]?bt(`tdIv('${k}',-1)`,'Resgatar'):''}</div></div>`;
+  const iv=(k,i,t,d)=>`<div class="iv"><div class="row"><b class="grow">${i} ${t}</b>${I[k]?'<span class="muted">vale hoje</span>&nbsp;':''}<b>${fm(I[k]||0)}</b></div><div class="muted">${d}${rt(rl[k])}</div>${I[k]?(p=>{const g=I[k]-p;return `<div class="kv" style="margin-top:5px"><span>Você investiu</span><b>${fm(p)}</b><span>${g<0?'Prejuízo':'Lucro'} até agora</span><b style="color:var(--${g<0?'bad':'good'})">${g<0?'−':'+'}${fm(Math.abs(g))}${p?` (${g<0?'−':'+'}${Math.round(Math.abs(g)/p*100)}%)`:''}</b></div>`})(ivP(k)):''}<div class="row" style="margin-top:6px">${bt(`tdIv('${k}',.1)`,'Pôr 10%')}${bt(`tdIv('${k}',.25)`,'25%')}${bt(`tdIv('${k}',.5)`,'50%')}<span class="grow"></span>${I[k]?bt(`tdIv('${k}',-1)`,'Resgatar'):''}</div></div>`;
   const B={
    com:()=>win('Sua comissão particular',`<div class="inset">${Object.entries(STF).map(([k,x])=>it(x[0],x[1],x[3],bt(`tdSt('${k}')`,`${T.st[k]?'Dispensar':'Contratar'}<br><b>${fm(pr(x[2]))}</b>`,T.st[k]))).join('')}</div>`,'Valor por temporada, pago por você a cada rodada. Eles vão junto quando você muda de clube.'),
    cur:()=>win('Cursos',`<div class="inset">${Object.entries(CRS).map(([k,x])=>{const fz=T.cu&&T.cu.k===k,rq=(x[5]||[]).filter(q=>!T.cs[q]);return it(x[0],x[1],x[3]+(T.cs[k]?'':fz?` <b>Faltam ${pl2(T.cu.r,'rodada')}.</b>`:rq.length?` Exige antes: ${rq.map(q=>CRS[q][1]).join(' e ')}.`:` Dura ${x[4]} rodadas.`),T.cs[k]?'<b>✅ Feito</b>':fz?'<b>📚 Cursando</b>':bt(`tdCs('${k}')`,`${rq.length||T.cu?'🔒':'Fazer'}<br><b>${fm(pr(x[2]))}</b>`))}).join('')}</div>`,'Um curso por vez. As rodadas da liga contam o tempo, e o efeito começa quando ele termina.'),
@@ -3488,7 +3503,7 @@ function rHome(){try{propTick()}catch(e){console.error(e)}const u=club(S.user);l
   if(S.over&&(wcDue()||wcOnGoing()))h+=wcCard();
   if(S.over){h+=`<div class="win"><div class="tb">Temporada encerrada</div><div class="pc"><button class="btn big" onclick="endSeason()">Ver resumo e seguir</button></div></div>`}
   else{const ni=nextInfo();
-    h+=`<div class="win"><div class="tb">Próximo jogo · ${ni.title}</div><div class="pc">`;
+    h+=`<div class="win"><div class="tb${tbC(S.cal[S.ev])}">Próximo jogo · ${ni.title}</div>${cpBan(S.cal[S.ev])}<div class="pc">`;
     if(ni.h!=null){const H=club(ni.h),A=club(ni.a);h+=`<div class="vs">${chip(H)}<span class="x">×</span>${chip(A)}</div><p class="muted" style="text-align:center;margin-top:-4px">${H.st} · ${fN(H.cap)} lugares · ${ni.h===S.user?'em casa':'fora'}<br>Técnicos: ${coachName(H)} × ${coachName(A)}</p>${condHTML(wxOf(ni.h,ni.cup),isCla(ni.h,ni.a),ni.cup>=2)}<div style="height:8px"></div>`}
     else h+=`<p>${ni.note}</p>`;
     const ok=lineupOk(u);
